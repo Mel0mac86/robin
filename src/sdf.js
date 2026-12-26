@@ -21,7 +21,7 @@ export function mesh(prims, boneIndex, cell, opt = {}) {
   const ev = (x, y, z) => {
     let d = 1e3;
     for (const c of prims) { const e = dist(c, x, y, z), k = c.k, h = Math.max(k - Math.abs(d - e), 0) / k; d = Math.min(d, e) - h * h * k * 0.25; }
-    return d;
+    return opt.fold ? d + opt.fold(x, y, z) : d;
   };
   const B = 4, R = cell * B * 0.9 + 0.05;
   for (let bz = 0; bz < nz; bz += B) for (let by = 0; by < ny; by += B) for (let bx = 0; bx < nx; bx += B) {

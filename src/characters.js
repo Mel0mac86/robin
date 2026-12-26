@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cap, mesh, dress } from './sdf.js';
 import { U } from './materials.js';
-import { clamp, lerp } from './util.js';
+import { clamp, lerp, fbm, worley, rng } from './util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const v1 = V(), v2 = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
@@ -57,6 +57,13 @@ function humanPrims(kind) {
   return L;
 }
 const beltOver = (x, y, z, p) => (p === 'tunica' && y > 1.0 && y < 1.06 ? 'cintura' : null);
+const robinOver = (x, y, z, p) => { // tracolla della faretra, orli chiari, cinturini
+  if ((p === 'tunica' || p === 'mantella') && y > 1.06 && y < 1.5 && Math.abs(x * 0.8 - (y - 1.27) * 0.62) < 0.021) return 'cintura';
+  if (p === 'stivali' && (Math.abs(y - 0.3) < 0.014 || Math.abs(y - 0.2) < 0.014)) return 'cintura';
+  return beltOver(x, y, z, p);
+};
+// Pieghe del tessuto: verticali sulla gonna, a onde su maniche e calze; il viso resta liscio.
+const folds = (x, y, z) => { if (y > 1.47 || y < 0.1) return 0; const arm = Math.abs(x) > 0.23 ? 1 : 0; if (arm) return Math.sin(y * 61 + x * 21 + Math.sin(z * 47 + y * 19) * 2.1) * 0.0024; if (y < 0.98 && y > 0.6) return Math.sin(Math.atan2(z, x) * 13 + y * 5) * 0.0075 * (1 - (y - 0.6) / 0.4); return Math.sin(y * 46 + x * 24 + Math.sin(x * 33 + z * 20) * 1.4) * 0.0036; };
 
 // ---------- Cavallo: f = avanti ----------
 const HOB = [['corpo', null, 0, 1.3, 0], ['collo', 'corpo', 0, 1.45, -0.55], ['capo', 'collo', 0, 2.02, -1.08], ['coda1', 'corpo', 0, 1.5, 0.92], ['coda2', 'coda1', 0, 1.3, 1.1], ['coda3', 'coda2', 0, 1.0, 1.16]];
@@ -71,6 +78,11 @@ function horsePrims() {
     c('corpo', 'manto', -0.3, 1.3, s * 0.07, 0.35, 1.28, s * 0.07, 0.28, 0.27, 0.12);
     c('corpo', 'manto', 0.35, 1.3, s * 0.09, 0.62, 1.32, s * 0.08, 0.26, 0.2, 0.12);
   }
+  for (const s of [-1, 1]) { // petto, spalla, groppa, costato, ganascia
+    c('corpo', 'manto', 0.68, 1.3, s * 0.085, 0.6, 1.12, s * 0.08, 0.125, 0.1, 0.03); c('corpo', 'manto', 0.36, 1.52, s * 0.1, 0.6, 1.2, s * 0.2, 0.07, 0.085, 0.04);
+    c('corpo', 'manto', -0.42, 1.62, s * 0.07, -0.8, 1.46, s * 0.1, 0.09, 0.12, 0.05); c('corpo', 'manto', -0.1, 1.12, s * 0.17, 0.22, 1.1, s * 0.17, 0.12, 0.12, 0.05); c('capo', 'manto', 1.19, 1.86, s * 0.055, 1.24, 1.82, s * 0.055, 0.082, 0.07, 0.02);
+    c('capo', 'manto', 1.3, 1.86, s * 0.06, 1.46, 1.68, s * 0.045, 0.02, 0.015, 0.02);
+  }
   c('corpo', 'manto', 0.35, 1.55, 0, 0.05, 1.48, 0, 0.12, 0.12, 0.12);
   c('collo', 'manto', 0.5, 1.42, 0, 0.8, 1.72, 0, 0.23, 0.165, 0.12);
   c('collo', 'manto', 0.8, 1.72, 0, 1.08, 2.02, 0, 0.165, 0.105, 0.08);
@@ -82,17 +94,17 @@ function horsePrims() {
     c('capo', 'nero', 1.24, 1.95, s * 0.092, 1.25, 1.945, s * 0.092, 0.024, 0.022, 0.008);
     c('capo', 'nero', 1.56, 1.6, s * 0.045, 1.57, 1.59, s * 0.045, 0.016, 0.014, 0.006);
   }
-  for (let i = 0; i < 9; i++) { const t = i / 8; c(t > 0.9 ? 'capo' : 'collo', 'crine', lerp(0.42, 1.12, t), lerp(1.66, 2.16, t), 0.02, lerp(0.38, 1.0, t), lerp(1.46, 1.98, t), 0.13 - t * 0.02, 0.05, 0.022, 0.03); }
+  for (let i = 0; i < 9; i++) { const t = i / 8; c(t > 0.9 ? 'capo' : 'collo', 'crine', lerp(0.42, 1.12, t), lerp(1.65, 2.14, t), 0, lerp(0.4, 1.06, t), lerp(1.6, 2.08, t), 0.03, 0.034, 0.03, 0.03); }
   c('capo', 'crine', 1.12, 2.14, 0, 1.24, 2.0, 0.02, 0.04, 0.02, 0.03);
-  c('coda1', 'crine', -0.86, 1.52, 0, -1.08, 1.34, 0, 0.055, 0.08, 0.03); c('coda2', 'crine', -1.08, 1.34, 0, -1.16, 1.0, 0, 0.08, 0.085, 0.03); c('coda3', 'crine', -1.16, 1.0, 0, -1.16, 0.6, 0, 0.085, 0.02, 0.03);
+  c('coda1', 'crine', -0.86, 1.52, 0, -1.08, 1.34, 0, 0.05, 0.05, 0.03); c('coda2', 'crine', -1.08, 1.34, 0, -1.16, 1.0, 0, 0.05, 0.045, 0.03); c('coda3', 'crine', -1.16, 1.0, 0, -1.16, 0.72, 0, 0.045, 0.012, 0.03);
   // sella e coperta
   c('corpo', 'coperta', -0.32, 1.44, 0, 0.18, 1.45, 0, 0.21, 0.2, 0.02);
   for (const s of [-1, 1]) c('corpo', 'coperta', -0.3, 1.34, s * 0.14, 0.16, 1.34, s * 0.14, 0.235, 0.225, 0.02);
   c('corpo', 'cuoio', -0.2, 1.62, 0, 0.1, 1.62, 0, 0.09, 0.075, 0.03); c('corpo', 'cuoio', -0.3, 1.7, -0.08, -0.3, 1.7, 0.08, 0.045, 0.045, 0.04); c('corpo', 'cuoio', 0.16, 1.68, 0, 0.19, 1.75, 0, 0.045, 0.035, 0.03);
   for (const [s, n] of [[-1, 'L'], [1, 'R']]) {
-    c('fa' + n, 'manto', 0.5, 1.18, s * 0.15, 0.48, 0.9, s * 0.165, 0.16, 0.1, 0.08); c('fa' + n, 'manto', 0.48, 0.9, s * 0.165, 0.48, 0.56, s * 0.16, 0.095, 0.062, 0.03);
+    c('fa' + n, 'manto', 0.5, 1.18, s * 0.15, 0.48, 0.9, s * 0.165, 0.155, 0.1, 0.035); c('fa' + n, 'manto', 0.48, 0.9, s * 0.165, 0.48, 0.56, s * 0.16, 0.095, 0.062, 0.03);
     c('fb' + n, 'manto', 0.48, 0.56, s * 0.16, 0.47, 0.18, s * 0.16, 0.06, 0.044, 0.02); c('fc' + n, 'balza', 0.47, 0.18, s * 0.16, 0.51, 0.09, s * 0.16, 0.052, 0.054, 0.02); c('fc' + n, 'nero', 0.52, 0.06, s * 0.16, 0.54, 0.05, s * 0.16, 0.066, 0.064, 0.01);
-    c('ha' + n, 'manto', -0.6, 1.3, s * 0.15, -0.5, 0.94, s * 0.175, 0.225, 0.135, 0.1); c('hb' + n, 'manto', -0.52, 0.96, s * 0.175, -0.78, 0.58, s * 0.17, 0.125, 0.065, 0.04);
+    c('ha' + n, 'manto', -0.6, 1.3, s * 0.15, -0.5, 0.94, s * 0.175, 0.225, 0.135, 0.045); c('hb' + n, 'manto', -0.52, 0.96, s * 0.175, -0.78, 0.58, s * 0.17, 0.125, 0.065, 0.04);
     c('hc' + n, 'manto', -0.79, 0.58, s * 0.17, -0.74, 0.19, s * 0.17, 0.064, 0.046, 0.02); c('hd' + n, 'balza', -0.74, 0.19, s * 0.17, -0.69, 0.09, s * 0.17, 0.054, 0.055, 0.02); c('hd' + n, 'nero', -0.68, 0.06, s * 0.17, -0.66, 0.05, s * 0.17, 0.066, 0.064, 0.01);
   }
   return L;
@@ -126,11 +138,24 @@ const HPAL = {
   morello: { manto: 0x1f1b1c, crine: 0x0c0b0c, muso: 0x141212, balza: 0x2a2626, nero: 0x080707, coperta: 0x8e1f1a, cuoio: 0x2a1a10 },
   grigio: { manto: 0x77746e, crine: 0x3c3a38, muso: 0x3c3836, balza: 0xa8a49c, nero: 0x0c0a09, coperta: 0x5a4a2a, cuoio: 0x3a2112 },
 };
+// Mantello non uniforme: gambe e dorso più scuri, ventre più chiaro, pomellature sul grigio.
+function coat(g, dapple) {
+  const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (y < 0.22) continue; let k = 0.86 + fbm(z * 0.35 + 5, y * 0.35 + x * 0.3 + 5, 16, 3, 301) * 0.32; k *= lerp(0.42, 1, clamp((y - 0.35) / 0.6)); if (y > 1.0 && y < 1.2) k *= 1.12; if (dapple && y > 0.9) { const w = worley(z * 0.4 + 5, y * 0.4 + 5, 24, 9); k *= 0.72 + 0.5 * clamp(1 - w.f1 * 1.5); } c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } return g;
+}
+// Criniera e coda a ciocche, legate alle stesse ossa del cavallo.
+function hair(color) {
+  const P = [], N = [], T = [], C = [], SI = [], SW = [], I = [], r = rng(77), base = new THREE.Color(color), id = HO.idx;
+  const strip = (pts, wd, side, nor, k) => { const o = P.length / 3; pts.forEach((p, i) => { const v = 1 - i / (pts.length - 1), [bn, w, b2] = p[3]; for (const s of [-0.5, 0.5]) { P.push(p[0] + side[0] * wd * s, p[1] + side[1] * wd * s, p[2] + side[2] * wd * s); N.push(...nor); T.push(s + 0.5, v); C.push(base.r * k + 0.012, base.g * k + 0.01, base.b * k + 0.009); SI.push(id[bn], id[b2 || bn], 0, 0); SW.push(w, 1 - w, 0, 0); } if (i) I.push(o + i * 2 - 2, o + i * 2 - 1, o + i * 2, o + i * 2 - 1, o + i * 2 + 1, o + i * 2); }); };
+  for (let i = 0; i < 44; i++) { const t = i / 43, s = i % 3 ? 1 : -1, y = lerp(1.68, 2.19, t), z = -lerp(0.4, 1.13, t), l = r.range(0.26, 0.42) * (1 - t * 0.25), b = [t > 0.93 ? 'capo' : 'collo', 1], d = r.range(-0.03, 0.05), R = lerp(0.2, 0.125, t); strip([[0.0, y, z, b], [s * R * 0.72, y - l * 0.16, z + d * 0.4, b], [s * (R + 0.03), y - l * 0.55, z + d + 0.03, b], [s * (R + 0.045), y - l, z + d + 0.07, b]], 0.15, [0, 0.55, -0.83], [s * 0.9, 0.35, 0.2], r.range(1, 2)); }
+  for (let i = 0; i < 5; i++) strip([[(i - 2) * 0.012, 2.2, -1.12, ['capo', 1]], [(i - 2) * 0.02, 2.1, -1.215, ['capo', 1]], [(i - 2) * 0.026, 1.97, -1.27, ['capo', 1]]], 0.07, [1, 0, 0], [0, 0.4, -0.9], r.range(1, 1.8));
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28, x = Math.cos(a), z = Math.sin(a), q = r.range(0.7, 1.2), e = r.range(0.32, 0.6); strip([[x * 0.02, 1.53, 0.9 + z * 0.02, ['corpo', 0.4, 'coda1']], [x * 0.05 * q, 1.36, 1.07 + z * 0.05, ['coda1', 0.6, 'coda2']], [x * 0.085 * q, 1.08, 1.15 + z * 0.08, ['coda2', 0.7, 'coda3']], [x * 0.095 * q, 0.8, 1.16 + z * 0.09, ['coda3', 1]], [x * 0.06 * q, e, 1.18 + z * 0.07, ['coda3', 1]]], 0.13, [-z, 0, x], [x * 0.8, 0.2, z * 0.8 + 0.2], r.range(1, 2)); }
+  const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2], ['color', C, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(I); return g;
+}
 export function buildCharacters(mats) {
   M = mats; G = { h: {}, c: {} };
   const k = { robin: 'robin', guardia: 'guardia', sceriffo: 'guardia', popolano: 'popolano', popolana: 'popolano' }, base = {};
-  for (const n in k) { base[k[n]] ||= mesh(humanPrims(k[n]), HR.idx, n === 'robin' ? 0.0165 : 0.029, { fall: 0.022, over: beltOver }); G.h[n] = dress(base[k[n]], PAL[n]); }
-  const hg = mesh(horsePrims(), HO.idx, 0.026, { fall: 0.035, over: horseOver }); for (const n in HPAL) G.c[n] = dress(hg, HPAL[n]);
+  for (const n in k) { base[k[n]] ||= mesh(humanPrims(k[n]), HR.idx, n === 'robin' ? 0.0135 : 0.027, { fall: 0.022, over: n === 'robin' ? robinOver : beltOver, fold: folds }); G.h[n] = dress(base[k[n]], PAL[n]); }
+  const hg = mesh(horsePrims(), HO.idx, 0.022, { fall: 0.035, over: horseOver }); for (const n in HPAL) { G.c[n] = coat(dress(hg, HPAL[n]), n === 'grigio'); G.crini ||= {}; G.crini[n] = hair(HPAL[n].crine); }
   const pts = [[0, 0.2], [0.05, 0.195], [0.1, 0.15], [0.122, 0.07], [0.125, 0.05], [0.2, 0.012], [0.205, 0.0], [0.12, 0.035]].reverse().map((p) => new THREE.Vector2(...p));
   G.elmo = new THREE.LatheGeometry(pts, 18); G.corona = null;
   const f = new THREE.PlaneGeometry(0.05, 0.42, 2, 8), a = f.attributes.position;
@@ -179,6 +204,7 @@ export class Horse {
   constructor(coat) {
     const r = HO.make(); this.b = r.b; this.g = new THREE.Group(); this.ph = Math.random(); this.k = 0;
     const m = new THREE.SkinnedMesh(G.c[coat], M.manto); m.add(r.root); m.bind(r.skeleton); m.castShadow = true; m.frustumCulled = false; this.g.add(m);
+    const hm = new THREE.SkinnedMesh(G.crini[coat], M.crini); hm.bind(r.skeleton, new THREE.Matrix4()); hm.frustumCulled = false; hm.castShadow = true; this.g.add(hm);
     this.seat = new THREE.Group(); this.seat.position.set(0, -0.52, 0.05); r.b.corpo.add(this.seat);
   }
   // Il galoppo avanza con la strada percorsa: niente zoccoli che pattinano.

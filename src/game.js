@@ -41,7 +41,7 @@ export class Game {
     this.pBlob = new Pool(scene, world.geo.flat, fx.ombra, 60, 1, 1); this.pHalo = new Pool(scene, world.geo.quad, fx.alone, 40, 0, 5); this.pPool = new Pool(scene, world.geo.flat, fx.chiazza, 20, 1, 2); this.pCone = new Pool(scene, world.geo.cone, fx.cono, 8, 1, 5);
     this.pBarrel = new Pool(scene, world.geo.barrel, mats.legno, 12);
     this.pLamp = new Pool(scene, world.geo.lamp, mats.vetro, 16); this.pCage = new Pool(scene, world.geo.cage, mats.metallo, 16);
-    this.initDust();
+    this.initDust(); this.initLeaves();
     this.guards = Array.from({ length: 9 }, () => { const h = new Human('guardia'); const p = new THREE.Mesh(gear().alabarda, mats.metallo); p.castShadow = true; scene.add(h.g, h.bow, p); h.pole = p; return { h, on: false }; });
     this.folk = Array.from({ length: 5 }, (_, i) => { const h = new Human(i % 2 ? 'popolano' : 'popolana'); scene.add(h.g); return { h, on: false }; });
     this.carts = [this.mkCart(false), this.mkCart(true)];
@@ -61,6 +61,10 @@ export class Game {
     // lucciole
     const f = new THREE.BufferGeometry(), p = new Float32Array(90 * 3); for (let i = 0; i < 90; i++) { p[i * 3] = (i * 37.7 % 34) - 17; p[i * 3 + 1] = 0.4 + (i * 1.37 % 3.2); p[i * 3 + 2] = -(i * 13.3 % 70); } f.setAttribute('position', new THREE.BufferAttribute(p, 3));
     this.flies = new THREE.Points(f, new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uZ: { value: 0 }, uK: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'uniform float uTime,uZ; varying float a; void main(){ vec3 p=position; p.z=uZ+8.-mod(uZ-position.z,70.); p+=vec3(sin(uTime*.9+position.z),sin(uTime*1.3+position.x)*.4,cos(uTime*.7+position.x))*.7; a=max(0.,sin(uTime*1.6+position.x*7.)); vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; gl_PointSize=60./max(-v.z,1.); }', fragmentShader: 'varying float a; uniform float uK; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(1.5,1.7,.5)*pow(max(0.,1.-d),2.)*a*uK*1.6,1.); }' })); this.flies.frustumCulled = false; this.flies.layers.set(1); this.scene.add(this.flies);
+  }
+  initLeaves() {
+    const n = 70, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (i * 29.3 % 26) - 13; p[i * 3 + 1] = i * 1.83 % 9; p[i * 3 + 2] = -(i * 17.9 % 45); } g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    this.fall = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.flies.material.uniforms, vertexShader: 'uniform float uTime,uZ; varying float a; varying vec3 c; void main(){ vec3 p=position; float t=uTime*(.7+fract(position.x*3.7)*.5); p.y=mod(position.y-t,9.); p.z=uZ+4.-mod(uZ-position.z,45.); p.x+=sin(t*1.9+position.z)*.7; p.z+=cos(t*1.4+position.x)*.5; a=t*3.+position.x; c=mix(vec3(.20,.10,.025),vec3(.10,.12,.03),fract(position.z*1.7)); vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; gl_PointSize=95./max(-v.z,1.5); }', fragmentShader: 'varying float a; varying vec3 c; uniform float uK; void main(){ vec2 q=gl_PointCoord-.5; q=mat2(cos(a),-sin(a),sin(a),cos(a))*q; q.y*=1.6+1.8*abs(sin(a*.7)); if(abs(q.x)>.42||abs(q.y)>.42-abs(q.x)*abs(q.x)*2.4||uK<.5) discard; gl_FragColor=vec4(c*(.6+.5*step(0.,q.y)),1.); }' })); this.fall.frustumCulled = false; this.fall.layers.set(1); this.scene.add(this.fall);
   }
   puff(x, y, z, k, n = 1, s = 1) { for (let i = 0; i < n; i++) { const d = this.dp[this.di = (this.di + 1) % this.dn]; d.l = 1; d.k = k; d.x = x; d.y = y; d.z = z; d.vx = (Math.random() - 0.5) * 3 * s; d.vy = Math.random() * (k ? 3.4 : 0.9) * s; d.vz = (Math.random() - 0.5) * 3 * s - (k === 1 ? this.p.v * 0.4 : 0); } }
   hide() { for (const g of this.guards) { g.on = false; g.h.g.visible = g.h.bow.visible = g.h.pole.visible = false; } for (const f of this.folk) { f.on = false; f.h.g.visible = false; } for (const k of this.carts) { k.on = false; k.g.visible = k.rear.bow.visible = false; } }

@@ -31,6 +31,10 @@ L'auto è diventata un cavallo, i lampioni lanterne, le auto parcheggiate carri.
 
 Il pulsante **Misura il costo di ogni effetto** crea la classifica dei pesi sul tuo dispositivo.
 
+## Grafica
+
+Tutto è generato dal codice, senza file scaricati né servizi a pagamento. Oltre alle 10 tecniche: foschia illuminata dalla luna, foglie traslucide, occlusione ambientale a schermo (livelli medio e alto), criniera e coda a ciocche, pieghe degli abiti, finestre piombate, fumo dai camini, foglie che cadono.
+
 ## Sviluppo
 
 `npm install`, poi `npm run dev`. `npm run build` rigenera `robin-hood.html`.

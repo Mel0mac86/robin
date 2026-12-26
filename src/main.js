@@ -33,7 +33,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 async function boot() {
   let n = 0; const T = await buildTextures(() => { $('play').textContent = `Preparo la foresta… ${Math.min(95, Math.round((++n / 13) * 95))}%`; return tick(); });
-  const mats = buildMaterials(T); buildCharacters(mats); await tick();
+  U.uNoise.value = T.rumore; const mats = buildMaterials(T); buildCharacters(mats); await tick();
   R = new Render($('c'), scene, cam, T); world = new World(scene, mats); game = new Game(scene, mats, world, ui); game.cam = cam; for (const l of [game.pBarrel, game.pCoin]) l.m.castShadow = true;
   if (coarse) $('keys').innerHTML = [['A sinistra', 'trascina per guidare, su e giù per il passo'], ['A destra', 'tocca, tieni e rilascia per tirare'], ['Salta', 'il pulsante tondo']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   if (calm) R.on.vibrazione = R.on.sfocatura = false;
@@ -68,7 +68,7 @@ function mute() { $('bmute').textContent = audio.mute() ? 'Audio spento' : 'Audi
 function togglePanel() { $('panel').hidden = !$('panel').hidden; if (!$('panel').hidden) stats(); }
 
 // Tecnica 1: pannello di prova
-const FX = { instancing: 'Città e foresta (instancing)', pbr: 'Texture PBR', riflessi: 'Strada bagnata e riflessi', bloom: 'Luci e bloom', volumetria: 'Fasci di luce e nebbia', grading: 'Color grading', ombre: 'Ombre e contatto', camera: 'Camera in movimento', vibrazione: 'Vibrazione', sfocatura: 'Sfocatura laterale' };
+const FX = { instancing: 'Città e foresta (instancing)', pbr: 'Texture PBR', riflessi: 'Strada bagnata e riflessi', bloom: 'Luci e bloom', volumetria: 'Fasci di luce e nebbia', grading: 'Color grading', ombre: 'Ombre e contatto', occlusione: 'Occlusione negli angoli', camera: 'Camera in movimento', vibrazione: 'Vibrazione', sfocatura: 'Sfocatura laterale' };
 const SL = { uExp: ['Esposizione', 0.4, 2.5], uCon: ['Contrasto', 0, 1], uTeal: ['Ombre blu petrolio', 0, 1.5], uOra: ['Luci arancio', 0, 1.5], uVig: ['Vignettatura', 0, 1], uGrain: ['Grana', 0, 0.15] };
 function panel() {
   $('panel').innerHTML = `<h3>Qualità</h3><label>Livello<select id="qlev">${Object.keys(LEVELS).map((k) => `<option ${k === R.level ? 'selected' : ''}>${k}</option>`).join('')}</select></label><h3>Numeri</h3><table id="nums"></table><h3>Effetti</h3>${Object.entries(FX).map(([k, v]) => `<label>${v}<input type="checkbox" id="fx-${k}" ${R.on[k] ? 'checked' : ''}></label>`).join('')}<h3>Aspetto da film</h3>${Object.entries(SL).map(([k, [n, a, b]]) => `<label>${n}<input type="range" id="gr-${k}" min="${a}" max="${b}" step=".005" value="${R.fu[k].value}"></label>`).join('')}<label>Forza bloom<input type="range" id="gr-bloom" min="0" max="1.2" step=".01" value="${R.bloom.strength}"></label><button id="meas">Misura il costo di ogni effetto</button><table id="cost"></table>`;
@@ -78,6 +78,6 @@ function panel() {
 function stats() { const i = R.r.info; $('nums').innerHTML = [['Fotogrammi al secondo', st.fps.toFixed(0)], ['Draw call', i.render.calls], ['Triangoli', i.render.triangles.toLocaleString('it')], ['Geometrie in memoria', i.memory.geometries], ['Texture in memoria', i.memory.textures], ['Libreria', 'Three.js r' + THREE.REVISION]].map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join(''); }
 function measure(N = 8) {
   const gl = R.r.getContext(), px = new Uint8Array(4), run = () => { frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const l = []; for (let i = 0; i < N; i++) { const t = performance.now(); frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); l.push(performance.now() - t); } return l.sort((a, b) => a - b)[N >> 1]; };
-  const all = run(), list = ['instancing', 'pbr', 'riflessi', 'bloom', 'volumetria', 'grading', 'ombre', 'sfocatura'].map((k) => { const o = R.on[k]; R.on[k] = false; const v = all - run(); R.on[k] = o; return [k, Math.max(0, v)]; }).sort((a, b) => b[1] - a[1]); return { all, list };
+  const all = run(), list = ['instancing', 'pbr', 'riflessi', 'bloom', 'volumetria', 'grading', 'ombre', 'occlusione', 'sfocatura'].map((k) => { const o = R.on[k]; R.on[k] = false; const v = all - run(); R.on[k] = o; return [k, Math.max(0, v)]; }).sort((a, b) => b[1] - a[1]); return { all, list };
 }
 boot().catch((e) => { console.error(e); $('play').textContent = 'Il browser non riesce ad avviare la grafica 3D'; });

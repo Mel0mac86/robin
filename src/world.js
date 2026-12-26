@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp } from './util.js';
-import { U } from './materials.js';
+import { U, SCAT } from './materials.js';
 
 export const L = 30, SLOTS = 9, HALF = 5;
 export const ZONE = [0, 840, 1590, 2370]; // Sherwood, Locksley, Nottingham, lo Sceriffo
@@ -26,8 +26,8 @@ function geos() {
   g.oak = mergeGeometries([trunk, limb([0, 3.6, 0], [2.3, 6, 0.6], 0.17, 0.06), limb([0, 4.1, 0], [-2.2, 6.2, -0.7], 0.17, 0.06), limb([0, 4.6, 0], [0.4, 7, 2], 0.14, 0.05), limb([0, 4.4, 0], [-0.4, 6.8, -2.1], 0.14, 0.05), limb([0, 4.9, 0], [0.1, 7.8, 0], 0.19, 0.06), limb([0.9, 4.6, 0.2], [2.6, 4.8, 1.3], 0.07, 0.03)]);
   const pt = new THREE.CylinderGeometry(0.05, 0.34, 10.6, 9, 6, true); { const uv = pt.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 5); } pt.translate(0, 5.3, 0); g.pine = gnarl(pt, 0.05);
   const card = (w, h) => new THREE.PlaneGeometry(w, h);
-  const soft = (geo, cy, k) => { const a = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < a.count; i++) { p3.set(a.getX(i), (a.getY(i) - cy) * k, a.getZ(i)).normalize(); n.setXYZ(i, p3.x, p3.y, p3.z); } return geo; };
-  g.leaves = soft(scatter(92, 11, (r) => {
+  const soft = (geo, cy, k) => { const a = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < a.count; i++) { p3.set(a.getX(i), (a.getY(i) - cy) * k, a.getZ(i)).normalize(); p3.multiplyScalar(0.8); n.setXYZ(i, n.getX(i) * 0.35 + p3.x, n.getY(i) * 0.35 + p3.y, n.getZ(i) * 0.35 + p3.z); } return geo; };
+  g.leaves = soft(scatter(128, 11, (r) => {
     const a = r() * 6.28, u = r.range(-0.75, 1), d = Math.cbrt(r.range(0.25, 1)), c = card(r.range(1.5, 2.4), r.range(1.5, 2.4)); c.rotateX(r.range(-1.2, 1.2)); c.rotateY(r() * 6.28);
     const k = Math.sqrt(1 - u * u * 0.8); c.translate(Math.cos(a) * 3.1 * k * d, 6.7 + u * 1.9 * d, Math.sin(a) * 3.1 * k * d); return c;
   }), 5.6, 1.3);
@@ -49,6 +49,9 @@ function geos() {
   g.cone = new THREE.CylinderGeometry(0.06, 1, 1, 28, 6, true); g.cone.translate(0, -0.5, 0);
   g.quad = new THREE.PlaneGeometry(1, 1); g.flat = new THREE.PlaneGeometry(1, 1); g.flat.rotateX(-Math.PI / 2);
   g.cloth = new THREE.PlaneGeometry(1, 1, 4, 8);
+  // occlusione dentro le chiome e alla base dell'erba, scritta nei vertici
+  const shade = (geo, f) => { const a = geo.attributes.position, k = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) k.fill(clamp(f(a.getX(i), a.getY(i), a.getZ(i)), 0.12, 1.25), i * 3, i * 3 + 3); geo.setAttribute('color', new THREE.BufferAttribute(k, 3)); };
+  shade(g.leaves, (x, y, z) => 0.1 + 0.3 * Math.hypot(x, z) + 0.17 * (y - 4.6)); shade(g.needles, (x, y, z) => 0.2 + 0.42 * Math.hypot(x, z) + 0.02 * y); shade(g.bush, (x, y, z) => 0.2 + 0.55 * y + 0.25 * Math.hypot(x, z)); shade(g.tuft, (x, y) => 0.2 + y * 1.9); shade(g.fern, (x, y, z) => 0.25 + Math.hypot(x, z) * 1.1);
   return g;
 }
 
@@ -56,9 +59,12 @@ function geos() {
 const volume = (vs, fs, add = true) => new THREE.ShaderMaterial({
   uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
   vertexShader: `varying vec2 vUv2; varying vec3 vC,vN,vP; varying float vD,vR; uniform float uTime; void main(){ vUv2=uv; vC=instanceColor; vR=fract(dot(instanceMatrix[3].xyz,vec3(.1373,.7317,.2191))); vec4 w=instanceMatrix*vec4(position,1.); vN=vec3(0.); ${vs} vP=w.xyz; vec4 mv=viewMatrix*w; vD=length(mv.xyz); gl_Position=projectionMatrix*mv; }`,
-  fragmentShader: `varying vec2 vUv2; varying vec3 vC,vN,vP; varying float vD,vR; uniform float uTime,uVol,uEmi,uAO,uFogDen; void main(){ float a; vec3 c=vC; ${fs} gl_FragColor=vec4(c,a); }`,
+  fragmentShader: `varying vec2 vUv2; varying vec3 vC,vN,vP; varying float vD,vR; uniform float uTime,uVol,uEmi,uAO,uFogDen; uniform sampler2D uNoise; ${SCAT} void main(){ float a; vec3 c=vC; ${fs} gl_FragColor=vec4(c,a); }`,
 });
 export const fx = {
+  bruma: volume(`vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0])); w=vec4(instanceMatrix[3].xyz+r*position.x*length(instanceMatrix[0].xyz)+vec3(0.,position.y*length(instanceMatrix[1].xyz),0.),1.);`,
+    `vec2 e=smoothstep(0.,.42,vUv2)*smoothstep(1.,.45,vUv2); float up=vC.b>.9?1.:0.; vec2 q=vUv2*vec2(.45,.22)+vec2(vR*7.+uTime*.006*(1.-up),vR*3.-uTime*.045*up); float n=texture2D(uNoise,q).r*.6+texture2D(uNoise,q*2.7+uTime*.004).g*.4;
+    a=e.x*e.y*smoothstep(.34,.7,n)*vC.r*smoothstep(3.,14.,vD)*uVol; c=mist(vec3(.03,.045,.065),vP-cameraPosition)*1.15;`, false),
   cono: volume('vN=normalize(mat3(instanceMatrix)*normal);', `vec3 V=normalize(cameraPosition-vP); float e=abs(dot(normalize(vN),V)); float h=1.-vUv2.y;
     a=pow(1.-h,1.7)*smoothstep(0.,.9,e)*e*.17*smoothstep(0.,1.6,vP.y)*smoothstep(1.5,6.,vD)*exp(-vD*.012)*uVol*uEmi; a*=.88+.12*sin(uTime*.7+vP.x*2.+vP.y*3.);`),
   alone: volume(`vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); w=vec4(instanceMatrix[3].xyz+(r*position.x+u*position.y)*length(instanceMatrix[0].xyz),1.);`,
@@ -69,10 +75,11 @@ export const fx = {
 
 const TYPES = { // geometria, materiale, copie per blocco, ombra, solo camera principale
   pietra: ['box', 'pietra', 60, 1], mattoni: ['box', 'mattoni', 14, 1], intonaco: ['box', 'intonaco', 30, 1], timpano: ['prism', 'intonaco', 14, 0], legno: ['box', 'legno', 1420, 1],
-  tetto: ['box', 'tetto', 32, 1], vetro: ['box', 'vetro', 112, 0], metallo: ['box', 'metallo', 40, 0], paglia: ['rock', 'paglia', 8, 1],
+  tetto: ['box', 'tetto', 32, 1], vetro: ['box', 'finestra', 112, 0], metallo: ['box', 'metallo', 40, 0], paglia: ['rock', 'paglia', 8, 1],
   botte: ['barrel', 'legno', 28, 1], ruota: ['wheel', 'legno', 10, 1], corda: ['rope', 'corda', 10, 0], lampada: ['lamp', 'vetro', 14, 0], gabbia: ['cage', 'metallo', 14, 0],
-  quercia: ['oak', 'corteccia', 20, 1], pino: ['pine', 'corteccia', 22, 1], chioma: ['leaves', 'foglie', 20, 1], aghi: ['needles', 'aghi', 22, 1], cespuglio: ['bush', 'foglie', 26, 0], erba: ['tuft', 'erba', 420, 0, 1], felce: ['fern', 'felce', 60, 0, 1], sasso: ['rock', 'roccia', 34, 1],
+  quercia: ['oak', 'corteccia', 20, 1], pino: ['pine', 'corteccia', 22, 1], chioma: ['leaves', 'foglie', 20, 1], aghi: ['needles', 'aghi', 22, 1], cespuglio: ['bush', 'foglie', 26, 0], erba: ['tuft', 'erba', 440, 0, 1], felce: ['fern', 'felce', 60, 0, 1], sasso: ['rock', 'roccia', 34, 1],
   tronco: ['log', 'corteccia', 5, 1], insegna: ['box', 'insegna', 8, 1], stendardo: ['cloth', 'stendardo', 14, 0],
+  bruma: ['quad', fx.bruma, 12, 0, 1],
   cono: ['cone', fx.cono, 18, 0, 1], alone: ['quad', fx.alone, 18, 0], chiazza: ['flat', fx.chiazza, 16, 0, 1], ombra: ['flat', fx.ombra, 70, 0, 1],
 };
 
@@ -84,7 +91,7 @@ export class World {
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(per * SLOTS * 3).fill(1), 3);
       mesh.instanceMatrix.array.fill(0); mesh.frustumCulled = false; mesh.castShadow = !!sh; mesh.receiveShadow = typeof m === 'string' && !sh ? false : !!sh; mesh.name = k;
       if (main) mesh.layers.set(1);
-      if (k === 'ombra') mesh.renderOrder = 1; if (k === 'chiazza') mesh.renderOrder = 2; if (k === 'cono' || k === 'alone') mesh.renderOrder = 5;
+      if (k === 'ombra') mesh.renderOrder = 1; if (k === 'chiazza') mesh.renderOrder = 2; if (k === 'bruma') mesh.renderOrder = 4; if (k === 'cono' || k === 'alone') mesh.renderOrder = 5;
       this.group.add(mesh); this.t[k] = { mesh, per, n: 0 };
     }
     for (let i = 0; i < SLOTS; i++) this.slots.push({ i: -1, lamps: [], obst: [] });
@@ -134,6 +141,8 @@ export class World {
     for (let k = 0; k < 28; k++) { const s = k % 2 ? 1 : -1, b = r.range(0.2, 1) ** 1.6 * 1.7; this.put('sasso', s * r.range(5.4, 13), b * 0.15, z0 - r() * L, b * 1.3, b, b, r() * 6); }
     if (r.chance(0.72)) { const s = r.chance(0.5) ? 1 : -1; this.post(s * 5.7, z0 - r.range(4, L - 4), s); }
     for (let k = 0; k < 3; k++) this.put('cono', r.range(-16, 16), 13, z0 - r() * L, 2.2, 16, 2.2, 0, [0.3, 0.46, 0.75], 0.5, -0.32); // raggi di luna
+    for (let k = 0; k < 7; k++) { const s = k % 2 ? 1 : -1, h = r.range(2.2, 4.5); this.put('bruma', s * r.range(5, 24), h * 0.42, z0 - r() * L, r.range(13, 22), h, 1, 0, [r.range(0.35, 0.7), 0, 0]); } // banchi di foschia
+    for (let k = 0; k < 16; k++) { const b = r.range(0.35, 0.7); this.put('erba', r.pick([-1, 1]) * r.range(3.7, 5), 0, z0 - r() * L, b, b * 0.8, b, r() * 6, 0xc8d8a8); }
     if (r.chance(0.3)) this.poster(r, r.pick([-1, 1]) * 5.9, z0 - r.range(3, 25));
   }
   poster(r, x, z) { this.put('legno', x, 0.9, z, 0.12, 1.8, 0.12); this.put('insegna', x, 1.55, z + 0.08, 0.75, 0.95, 0.04, 0, [10 / 16, 0, 0], 0, r.range(-0.1, 0.1)); }
@@ -180,7 +189,7 @@ export class World {
       for (const s of [-1, 1]) this.put('tetto', xc + s * (D / 4 + 0.13), top + H / 2 - 0.08, zc, l, 0.16, w + 0.7, 0, rc, 0, -s * a);
       at('legno', f + D / 2, top + H * 0.42, w / 2 + 0.0, 0.15, H * 0.84, 0.12, tim); at('legno', f + D / 2, top + H * 0.36, w / 2 + 0.0, D * 0.62, 0.14, 0.12, tim);
     }
-    at('mattoni', f + D * 0.7, top + 2.4, r.range(-0.25, 0.25) * w, 0.75, 4, 0.75);
+    const cu = r.range(-0.25, 0.25) * w; at('mattoni', f + D * 0.7, top + 2.4, cu, 0.75, 4, 0.75); if (r.chance(0.7)) this.put('bruma', side * (X + f + D * 0.7), top + 7.4, zc + cu, 3.2, 7, 1, 0, [0.6, 0, 1]); // fumo dal camino
     if (r.chance(0.55)) { const u = r.range(-0.3, 0.3) * w, y = h0 - 0.12; at('metallo', f - 0.45, y + 0.02, u, 0.95, 0.04, 0.04); this.put('insegna', side * (X + f - 0.52), y - 0.5, zc + u, 0.85, 0.85, 0.06, 0, [r.int(0, 7) / 16, 0, 0], 0, 0); }
     if (r.chance(0.62)) { const u = (r.chance(0.5) ? 0.46 : -0.46) * w; at('metallo', -0.3, 2.62, u, 0.6, 0.04, 0.04); this.lamp(side * (X - 0.6), 2.4, zc + u, 0.85, true); }
   }

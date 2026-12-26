@@ -49,9 +49,11 @@ const recipes = {
     o.h = e * (0.65 + id * 0.2) + f * 0.1; o.k = lerp(0.95, 0.45 + d * 0.35, e);
   }, 5],
   fango: [(u, v, o) => {
-    const a = fbm(u, v, 5, 5, 21), b = fbm(u, v, 40, 3, 22), w = worley(u, v, 26, 5), peb = w.id > 0.72 ? smooth(0.36, 0.16, w.f1) : 0;
+    const a = fbm(u, v, 5, 5, 21), b = fbm(u, v, 40, 3, 22), w = worley(u + noise(u, v, 30, 6) * 0.02, v + noise(u, v, 30, 7) * 0.02, 38, 5), k = hash(Math.floor(w.id * 9999), 5), peb = w.id > 0.86 ? smooth(0.12 + k * 0.3, 0.04 + k * 0.12, w.f1) : 0;
+    const lw = worley(u + 0.37, v * 1.0, 17, 6), leaf = w.id <= 0.86 && lw.id > 0.8 ? smooth(0.2, 0.13, lw.f1 * (0.8 + 0.6 * noise(u, v, 60, 8))) : 0;
     set(o, 0.25, 0.185, 0.125, 0.55 + a * 0.6 + b * 0.3);
-    if (peb) { o.r = lerp(o.r, 0.42, peb); o.g = lerp(o.g, 0.38, peb); o.b = lerp(o.b, 0.33, peb); }
+    if (peb) { o.r = lerp(o.r, 0.2 + k * 0.18, peb); o.g = lerp(o.g, 0.18 + k * 0.17, peb); o.b = lerp(o.b, 0.15 + k * 0.15, peb); }
+    if (leaf) { o.r = lerp(o.r, 0.3, leaf); o.g = lerp(o.g, 0.17, leaf); o.b = lerp(o.b, 0.06, leaf); }
     o.h = a * 0.7 + b * 0.18 + peb * 0.22; o.k = lerp(0.62 + b * 0.35, 0.5, peb);
   }, 7],
   muschio: [(u, v, o) => {
@@ -120,12 +122,17 @@ function leafShape(g, x, y, l, w, a, col) {
   g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, l * 0.9); g.stroke(); g.restore();
 }
 const cards = {
-  foglie: () => card(256, (g, n) => {
-    const r = rng(5);
-    for (let i = 0; i < 120; i++) {
-      const a = r() * 6.28, d = Math.sqrt(r()) * n * 0.4, k = r.range(0.55, 1.1);
-      leafShape(g, n / 2 + Math.cos(a) * d, n / 2 + Math.sin(a) * d, r.range(20, 34), r.range(8, 13), r() * 6.28, `rgb(${70 * k | 0},${104 * k | 0},${36 * k | 0})`);
+  foglie: () => card(512, (g, n) => { // rametti con foglie lobate: più scure sotto, più chiare sopra
+    const r = rng(5); g.lineCap = 'round';
+    for (let t = 0; t < 26; t++) {
+      const a = r() * 6.28, L = r.range(0.24, 0.44) * n, sx = n / 2 + Math.cos(a + 2) * r() * 60, sy = n / 2 + Math.sin(a + 2) * r() * 60;
+      g.strokeStyle = '#3a2c1a'; g.lineWidth = 4; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a) * L, sy + Math.sin(a) * L); g.stroke();
+      for (let i = 0; i < 11; i++) { const p = 0.2 + (i / 11) * 0.8, s = i % 2 ? 1 : -1, k = (0.5 + (t / 26) * 0.55) * r.range(0.85, 1.15), y = r.chance(0.12) ? 1.6 : 1; leafShape(g, sx + Math.cos(a) * L * p, sy + Math.sin(a) * L * p, r.range(26, 44), r.range(11, 17), a - 1.57 + s * r.range(0.5, 1.2), `rgb(${66 * k * y | 0},${106 * k | 0},${34 * k | 0})`); }
     }
+  }),
+  crini: () => card(256, (g, n) => { // ciocche sottili, piene in alto e sfrangiate in basso
+    const r = rng(9); g.lineCap = 'round';
+    for (let i = 0; i < 150; i++) { const x = r.range(0.1, 0.9) * n, h = r.range(0.5, 1) * n, k = r.range(0.45, 1) * 255 | 0, b = r.range(-26, 26); g.strokeStyle = `rgb(${k},${k},${k})`; g.lineWidth = r.range(1.5, 4.5); g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + b * 0.3, h * 0.35, x - b, h * 0.7, x + b, h); g.stroke(); }
   }),
   aghi: () => card(256, (g, n) => {
     const r = rng(6); g.lineCap = 'round';
