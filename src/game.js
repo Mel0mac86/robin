@@ -16,13 +16,14 @@ class Pool { // copie dinamiche disegnate in una sola chiamata
 }
 const ID = new THREE.Quaternion(), W1 = [1, 1, 1], WARM = [1, 0.5, 0.18], GOLD = [1, 0.7, 0.2];
 
-function carriage(mats, boss) {
+function carriage(mats, boss, chestGeo) {
   const g = new THREE.Group(), w = [], mt = [], gd = [], bx = (l, x, y, z, sx, sy, sz, rx = 0) => { const k = new THREE.BoxGeometry(sx, sy, sz); k.rotateX(rx); k.translate(x, y, z); l.push(k); };
   bx(w, 0, 0.85, 0, 1.5, 0.12, 3); for (const s of [-1, 1]) { bx(w, s * 0.74, 1.15, 0.2, 0.08, 0.55, 2.6); bx(mt, s * 0.79, 1.4, 0.2, 0.04, 0.07, 2.62); bx(mt, s * 0.79, 0.95, 0.2, 0.04, 0.07, 2.62); bx(w, s * 0.42, 0.72, -2.6, 0.09, 0.09, 2.8); for (const z of [-0.8, 0.2, 1.2]) bx(mt, s * 0.79, 1.17, z, 0.045, 0.5, 0.08); }
   bx(w, 0, 1.15, -1.15, 1.5, 0.6, 0.08); bx(w, 0, 1.25, -1.5, 1.4, 0.1, 0.5); bx(w, 0, 0.98, 1.72, 1.5, 0.1, 0.5);
-  bx(w, 0, 1.25, 0.55, 1.05, 0.62, 0.75); bx(gd, 0, 1.57, 0.55, 0.95, 0.1, 0.65); for (const s of [-1, 1]) bx(mt, s * 0.4, 1.28, 0.55, 0.08, 0.68, 0.79);
+  for (let i = 0; i < 26; i++) { const k = new THREE.CylinderGeometry(0.09, 0.09, 0.03, 10); k.rotateX(Math.sin(i * 7) * 0.7); k.rotateZ(Math.cos(i * 5) * 0.7); k.translate(Math.sin(i * 2.4) * 0.09 * Math.sqrt(i), 0.94, 1.32 + Math.cos(i * 2.4) * 0.055 * Math.sqrt(i)); gd.push(k); } // monete sparse accanto al forziere
   bx(w, 0.62, 2.1, -0.95, 0.07, 1.9, 0.07); bx(w, -0.62, 1.9, 1.35, 0.06, 1.3, 0.06);
   for (const [l, k] of [[w, 'legno'], [mt, 'metallo'], [gd, 'oro']]) { const m = new THREE.Mesh(mergeGeometries(l), mats[k]); m.castShadow = m.receiveShadow = true; g.add(m); if (k === 'legno' && boss) { m.material = mats.legno.clone(); m.material.onBeforeCompile = mats.legno.onBeforeCompile; m.material.customProgramCacheKey = mats.legno.customProgramCacheKey; m.material.color.set(0x5a4a4a); } }
+  const chest = new THREE.Mesh(chestGeo, mats.forziere); chest.position.set(0, 0.91, 0.45); chest.castShadow = chest.receiveShadow = true; g.add(chest);
   const wheels = []; for (const [x, z, r] of [[-0.86, -0.9, 1], [0.86, -0.9, 1], [-0.86, 1, 1.2], [0.86, 1, 1.2]]) { const m = new THREE.Mesh(gear().wheel, mats.legno); m.position.set(x, 0.52 * r, z); m.scale.set(1, r, r); m.castShadow = true; g.add(m); wheels.push(m); }
   return { g, wheels };
 }
@@ -39,7 +40,7 @@ export class Game {
     this.pTrail = new Pool(scene, new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 50, 1, 6);
     this.pCoin = new Pool(scene, new THREE.CylinderGeometry(0.13, 0.13, 0.035, 14).rotateX(Math.PI / 2), mats.oro, 160);
     this.pBlob = new Pool(scene, world.geo.flat, fx.ombra, 60, 1, 1); this.pHalo = new Pool(scene, world.geo.quad, fx.alone, 40, 0, 5); this.pPool = new Pool(scene, world.geo.flat, fx.chiazza, 20, 1, 2); this.pCone = new Pool(scene, world.geo.cone, fx.cono, 8, 1, 5);
-    this.pBarrel = new Pool(scene, world.geo.barrel, mats.legno, 12);
+    this.pBarrel = new Pool(scene, world.geo.barrel, mats.botte, 12);
     this.pLamp = new Pool(scene, world.geo.lamp, mats.vetro, 16); this.pCage = new Pool(scene, world.geo.cage, mats.metallo, 16);
     this.initDust(); this.initLeaves();
     this.guards = Array.from({ length: 9 }, () => { const h = new Human('guardia'); const p = new THREE.Mesh(gear().alabarda, mats.metallo); p.castShadow = true; scene.add(h.g, h.bow, p); h.pole = p; return { h, on: false }; });
@@ -50,7 +51,7 @@ export class Game {
     world.onSpawn = (i, z, zone, r) => this.spawn(i, z, zone, r); this.reset(0, true);
   }
   mkCart(boss) {
-    const k = carriage(this.mats, boss); k.boss = boss; k.on = false; k.horses = boss ? [new Horse('morello'), new Horse('morello')] : [new Horse('grigio')]; k.horses.forEach((h, i) => { h.g.position.set(boss ? (i ? 0.62 : -0.62) : 0, 0, -3.1); h.seat.visible = false; k.g.add(h.g); });
+    const k = carriage(this.mats, boss, this.world.geo.chest); k.boss = boss; k.on = false; k.horses = boss ? [new Horse('morello'), new Horse('morello')] : [new Horse('grigio')]; k.horses.forEach((h, i) => { h.g.position.set(boss ? (i ? 0.62 : -0.62) : 0, 0, -3.1); h.seat.visible = false; k.g.add(h.g); });
     k.driver = new Human('guardia'); k.driver.g.position.set(0, 0.42, -1.45); k.g.add(k.driver.g); k.rear = new Human(boss ? 'sceriffo' : 'guardia'); k.rear.g.position.set(0, 1.03, 1.55); k.rear.g.rotation.y = Math.PI; k.g.add(k.rear.g); this.scene.add(k.g, k.rear.bow); k.driver.bow.visible = false; return k;
   }
   initDust() {

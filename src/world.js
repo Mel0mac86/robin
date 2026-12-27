@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp } from './util.js';
 import { U, SCAT } from './materials.js';
+import { model } from './photo.js';
 
 export const L = 30, SLOTS = 9, HALF = 5;
 export const ZONE = [0, 840, 1590, 2370]; // Sherwood, Locksley, Nottingham, lo Sceriffo
@@ -38,9 +39,9 @@ function geos() {
   g.tuft = scatter(3, 14, (r, i) => { const c = card(0.75, 0.6); c.translate(0, 0.28, 0); c.rotateY(i * 1.05); return c; }); { const n = g.tuft.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
   g.fern = scatter(6, 15, (r, i) => { const c = card(0.6, 1.1); c.translate(0, 0.5, 0); c.rotateX(-0.85 - r() * 0.3); c.rotateY(i * 1.05 + r() * 0.4); return c; }); { const n = g.fern.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
   g.rock = new THREE.IcosahedronGeometry(0.5, 1); { const a = g.rock.attributes.position; for (let i = 0; i < a.count; i++) { p3.fromBufferAttribute(a, i); const f = 1 + 0.18 * Math.sin(p3.x * 9 + 1) * Math.cos(p3.z * 8) + 0.12 * Math.sin(p3.y * 13); a.setXYZ(i, p3.x * f, p3.y * f * 0.75, p3.z * f); } g.rock.computeVertexNormals(); }
-  g.barrel = new THREE.LatheGeometry([[0, -0.5], [0.33, -0.5], [0.4, -0.2], [0.42, 0], [0.4, 0.2], [0.33, 0.5], [0, 0.5]].map((v) => new THREE.Vector2(...v)), 16);
+  g.barrel = model(['botte', 'fondo'], [0.86, 1, 0.86]); g.crate = model('cassa', [1, 0.42, 0.52], 1); g.chest = model(['cassone', 'coperchio'], [1.15, 0.72, 0.68], 1); g.rockA = model('sasso1', [1, 0.7, 1.35]); g.rockB = model('sasso2', [1.05, 0.85, 1]); g.stump = model('ceppo', 0, 1);
   const w = [new THREE.TorusGeometry(0.46, 0.055, 6, 22), new THREE.CylinderGeometry(0.09, 0.09, 0.18, 10).rotateX(Math.PI / 2)]; for (let i = 0; i < 5; i++) w.push(new THREE.BoxGeometry(0.9, 0.05, 0.05).rotateZ((i * Math.PI) / 5)); g.wheel = mergeGeometries(w); g.wheel.rotateY(Math.PI / 2);
-  g.log = new THREE.CylinderGeometry(0.5, 0.5, 1, 14, 1); { const uv = g.log.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 3); } g.log.rotateZ(Math.PI / 2);
+  g.log = model('tronco', [1, 1.05, 1.05]);
   { // corda tesa tra le case, con bandierine
     const l = []; for (let i = 0; i < 12; i++) { const y = (t) => Math.pow(t * 2 - 1, 2) - 1, a = i / 12, b = (i + 1) / 12, c = new THREE.BoxGeometry(1 / 12, 0.02, 0.02); const P = c.attributes.position; for (let j = 0; j < P.count; j++) P.setY(j, P.getY(j) + P.getX(j) * 12 * (y(b) - y(a))); c.translate(a + 1 / 24 - 0.5, (y(a) + y(b)) / 2, 0); l.push(c); } g.rope = mergeGeometries(l);
   }
@@ -50,8 +51,8 @@ function geos() {
   g.quad = new THREE.PlaneGeometry(1, 1); g.flat = new THREE.PlaneGeometry(1, 1); g.flat.rotateX(-Math.PI / 2);
   g.cloth = new THREE.PlaneGeometry(1, 1, 4, 8);
   // occlusione dentro le chiome e alla base dell'erba, scritta nei vertici
-  const shade = (geo, f) => { const a = geo.attributes.position, k = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) k.fill(clamp(f(a.getX(i), a.getY(i), a.getZ(i)), 0.12, 1.25), i * 3, i * 3 + 3); geo.setAttribute('color', new THREE.BufferAttribute(k, 3)); };
-  shade(g.leaves, (x, y, z) => 0.1 + 0.3 * Math.hypot(x, z) + 0.17 * (y - 4.6)); shade(g.needles, (x, y, z) => 0.2 + 0.42 * Math.hypot(x, z) + 0.02 * y); shade(g.bush, (x, y, z) => 0.2 + 0.55 * y + 0.25 * Math.hypot(x, z)); shade(g.tuft, (x, y) => 0.2 + y * 1.9); shade(g.fern, (x, y, z) => 0.25 + Math.hypot(x, z) * 1.1);
+  const shade = (geo, f) => { const a = geo.attributes.position, k = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) k.fill(clamp(f(a.getX(i), a.getY(i), a.getZ(i)), 0.12, 1.7), i * 3, i * 3 + 3); geo.setAttribute('color', new THREE.BufferAttribute(k, 3)); };
+  shade(g.leaves, (x, y, z) => 0.1 + 0.3 * Math.hypot(x, z) + 0.17 * (y - 4.6)); shade(g.needles, (x, y, z) => 0.2 + 0.42 * Math.hypot(x, z) + 0.02 * y); shade(g.bush, (x, y, z) => 0.2 + 0.55 * y + 0.25 * Math.hypot(x, z)); shade(g.tuft, (x, y) => 0.5 + y * 3); shade(g.fern, (x, y, z) => 0.25 + Math.hypot(x, z) * 1.1);
   return g;
 }
 
@@ -76,9 +77,9 @@ export const fx = {
 const TYPES = { // geometria, materiale, copie per blocco, ombra, solo camera principale
   pietra: ['box', 'pietra', 60, 1], mattoni: ['box', 'mattoni', 14, 1], intonaco: ['box', 'intonaco', 30, 1], timpano: ['prism', 'intonaco', 14, 0], legno: ['box', 'legno', 1420, 1],
   tetto: ['box', 'tetto', 32, 1], vetro: ['box', 'finestra', 112, 0], metallo: ['box', 'metallo', 40, 0], paglia: ['rock', 'paglia', 8, 1],
-  botte: ['barrel', 'legno', 28, 1], ruota: ['wheel', 'legno', 10, 1], corda: ['rope', 'corda', 10, 0], lampada: ['lamp', 'vetro', 14, 0], gabbia: ['cage', 'metallo', 14, 0],
-  quercia: ['oak', 'corteccia', 20, 1], pino: ['pine', 'corteccia', 22, 1], chioma: ['leaves', 'foglie', 20, 1], aghi: ['needles', 'aghi', 22, 1], cespuglio: ['bush', 'foglie', 26, 0], erba: ['tuft', 'erba', 440, 0, 1], felce: ['fern', 'felce', 60, 0, 1], sasso: ['rock', 'roccia', 34, 1],
-  tronco: ['log', 'corteccia', 5, 1], insegna: ['box', 'insegna', 8, 1], stendardo: ['cloth', 'stendardo', 14, 0],
+  botte: ['barrel', 'botte', 28, 1], cassa: ['crate', 'cassa', 24, 1], porta: ['box', 'porta', 26, 1], tettoPaglia: ['box', 'tettoPaglia', 20, 1], lastrico: ['box', 'lastrico', 2, 1], ceppo: ['stump', 'ceppo', 3, 1], ruota: ['wheel', 'legno', 10, 1], corda: ['rope', 'corda', 10, 0], lampada: ['lamp', 'vetro', 14, 0], gabbia: ['cage', 'metallo', 14, 0],
+  quercia: ['oak', 'corteccia', 20, 1], pino: ['pine', 'cortecciaPino', 22, 1], chioma: ['leaves', 'foglie', 20, 1], aghi: ['needles', 'aghi', 22, 1], cespuglio: ['bush', 'foglie', 26, 0], erba: ['tuft', 'erba', 440, 0, 1], felce: ['fern', 'felce', 60, 0, 1], sasso: ['rockA', 'sasso', 18, 1], sassoB: ['rockB', 'sasso', 18, 1],
+  tronco: ['log', 'tronco', 5, 1], insegna: ['box', 'insegna', 8, 1], stendardo: ['cloth', 'stendardo', 14, 0],
   bruma: ['quad', fx.bruma, 12, 0, 1],
   cono: ['cone', fx.cono, 18, 0, 1], alone: ['quad', fx.alone, 18, 0], chiazza: ['flat', fx.chiazza, 16, 0, 1], ombra: ['flat', fx.ombra, 70, 0, 1],
 };
@@ -138,7 +139,8 @@ export class World {
     for (let k = 0; k < 24; k++) { const s = k % 2 ? 1 : -1, b = r.range(0.7, 1.7); this.put('cespuglio', s * r.range(6.6, 16), 0, z0 - r() * L, b, b * 0.9, b, r() * 6, r.pick([0xb8c8a0, 0x9ab088, 0xd0c890])); }
     for (let k = 0; k < 400; k++) { const s = k % 2 ? 1 : -1, x = s * (4.9 + Math.pow(r(), 1.8) * 13), b = r.range(0.6, 1.5); this.put('erba', x, 0, z0 - r() * L, b, b, b, r() * 6, r.pick([0xffffff, 0xc8d8a8, 0xe0cc90])); }
     for (let k = 0; k < 56; k++) { const s = k % 2 ? 1 : -1, b = r.range(0.7, 1.4); this.put('felce', s * r.range(5.8, 15), 0, z0 - r() * L, b, b, b, r() * 6); }
-    for (let k = 0; k < 28; k++) { const s = k % 2 ? 1 : -1, b = r.range(0.2, 1) ** 1.6 * 1.7; this.put('sasso', s * r.range(5.4, 13), b * 0.15, z0 - r() * L, b * 1.3, b, b, r() * 6); }
+    for (let k = 0; k < 28; k++) { const s = k % 2 ? 1 : -1, b = r.range(0.2, 1) ** 1.6 * 1.7; this.put(k % 4 < 2 ? 'sasso' : 'sassoB', s * r.range(5.4, 13), b * 0.15, z0 - r() * L, b * 1.3, b, b, r() * 6); }
+    for (let k = 0; k < 2; k++) { const b = r.range(0.7, 1.25); this.put('ceppo', r.pick([-1, 1]) * r.range(6.2, 11), -0.06, z0 - r() * L, b, b, b, r() * 6); }
     if (r.chance(0.72)) { const s = r.chance(0.5) ? 1 : -1; this.post(s * 5.7, z0 - r.range(4, L - 4), s); }
     for (let k = 0; k < 3; k++) this.put('cono', r.range(-16, 16), 13, z0 - r() * L, 2.2, 16, 2.2, 0, [0.3, 0.46, 0.75], 0.5, -0.32); // raggi di luna
     for (let k = 0; k < 7; k++) { const s = k % 2 ? 1 : -1, h = r.range(2.2, 4.5); this.put('bruma', s * r.range(5, 24), h * 0.42, z0 - r() * L, r.range(13, 22), h, 1, 0, [r.range(0.35, 0.7), 0, 0]); } // banchi di foschia
@@ -147,18 +149,18 @@ export class World {
   }
   poster(r, x, z) { this.put('legno', x, 0.9, z, 0.12, 1.8, 0.12); this.put('insegna', x, 1.55, z + 0.08, 0.75, 0.95, 0.04, 0, [10 / 16, 0, 0], 0, r.range(-0.1, 0.1)); }
   gate(z, big) {
-    const m = big ? 'pietra' : 'legno', h = big ? 9 : 5.2;
+    const m = big ? 'pietra' : 'porta', h = big ? 9 : 5.2;
     for (const s of [-1, 1]) {
       this.put(m, s * 7.6, h / 2, z, 4, h, 4, 0, big ? 0xffffff : 0x9a8a78); this.put('ombra', s * 7.6, 0.03, z + 2, 7, 1, 5);
       if (big) { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b += 2) this.put('pietra', s * 7.6 + a * 1.55, h + 0.45, z + b * 1.7, 0.9, 0.9, 0.6); this.put('stendardo', s * 7.6, 5.4, z + 2.12, 1.7, 3.8, 1, 0, [8 / 16, 0, 0]); this.put('pietra', s * 17, 3, z, 15, 6, 2.2); }
-      else { this.put('tetto', s * 7.6 + 1.25, h + 0.8, z, 3.2, 0.14, 4.8, 0, 0xffffff, 0, -0.75); this.put('tetto', s * 7.6 - 1.25, h + 0.8, z, 3.2, 0.14, 4.8, 0, 0xffffff, 0, 0.75); for (let k = 0; k < 16; k++) this.put('legno', s * (10 + k * 0.62), 1.6 + (k % 3) * 0.1, z, 0.55, 3.3, 0.4, 0, 0x8a7a68); this.put('stendardo', s * 7.6, 3.2, z + 2.12, 1.4, 2.6, 1, 0, [9 / 16, 0, 0]); }
+      else { this.put('tetto', s * 7.6 + 1.25, h + 0.8, z, 3.2, 0.14, 4.8, 0, 0xffffff, 0, -0.75); this.put('tetto', s * 7.6 - 1.25, h + 0.8, z, 3.2, 0.14, 4.8, 0, 0xffffff, 0, 0.75); for (let k = 0; k < 16; k++) this.put('porta', s * (10 + k * 0.62), 1.6 + (k % 3) * 0.1, z, 0.55, 3.3, 0.4, 0, 0x8a7a68); this.put('stendardo', s * 7.6, 3.2, z + 2.12, 1.4, 2.6, 1, 0, [9 / 16, 0, 0]); }
       this.lamp(s * 5.2, big ? 4.3 : 3.6, z + 2.3, 1.3);
     }
     this.put(m, 0, big ? 7.6 : 4.9, z, 11.4, big ? 2.4 : 0.5, big ? 3.4 : 0.5); if (big) { for (let a = -3; a < 4; a++) this.put('pietra', a * 1.6, 9.2, z + 1.4, 0.9, 0.9, 0.6); for (let a = -9; a < 10; a++) this.put('metallo', a * 0.56, 5.9, z, 0.07, 1.3, 0.07); }
     else this.put('legno', 0, 4.3, z, 11.4, 0.25, 0.25);
   }
   house(r, side, zc, w, zone) {
-    const X = 6.7, dep = 6.2, h0 = 2.75, fl = zone === 2 ? r.int(1, 3) : r.int(1, 2), hf = 2.4, tint = r.pick([0xffffff, 0xf0dcb8, 0xe0c8a8, 0xd8d8c8, 0xe8c0a0, 0xc8d0c8]), tim = r.pick([0x6a5a50, 0x58483c, 0x7a6858]), base = r.pick(['pietra', 'pietra', 'mattoni']);
+    const X = 6.7, dep = 6.2, h0 = 2.75, fl = zone === 2 ? r.int(1, 3) : r.int(1, 2), hf = 2.4, tint = r.pick([0xffffff, 0xf0dcb8, 0xe0c8a8, 0xd8d8c8, 0xe8c0a0, 0xc8d0c8]), tim = r.pick([0x6a5a50, 0x58483c, 0x7a6858]), base = r.pick(['pietra', 'pietra', 'mattoni']), roof = r.chance(zone === 1 ? 0.55 : 0.12) ? 'tettoPaglia' : 'tetto', thick = roof === 'tetto' ? 0.16 : 0.42;
     const at = (k, d, y, u, sd, sy, su, c, rx = 0, rz = 0) => this.put(k, side * (X + d), y, zc + u, sd, sy, su, 0, c, rx, rz * side);
     const glow = () => { const on = r(), k = r.range(0.9, 3); return on < 0.42 ? [0.02, 0.025, 0.04] : [k, k * r.range(0.46, 0.6), k * r.range(0.12, 0.26)]; };
     const win = (d, y, u, sw, sh, end) => { // end: finestra sul fianco che guarda chi arriva
@@ -167,7 +169,7 @@ export class World {
     };
     at(base, dep / 2, h0 / 2, 0, dep, h0, w, base === 'pietra' ? r.pick([0xffffff, 0xd8d0c4]) : 0xffffff);
     this.put('ombra', side * (X + 0.1), 0.03, zc, 3, 1, w * 1.35); this.put('ombra', side * (X + dep / 2), 0.03, zc + w / 2, dep * 1.2, 1, 2.6);
-    const du = r.range(-w * 0.3, w * 0.3); at('legno', -0.03, 1.05, du, 0.1, 2.1, 1.05, 0x9a7a58); at('legno', -0.05, 2.17, du, 0.16, 0.16, 1.35, tim); at('pietra', -0.3, 0.08, du, 0.7, 0.16, 1.3);
+    const du = r.range(-w * 0.3, w * 0.3); at('porta', -0.03, 1.05, du, 0.1, 2.1, 1.05, 0xd8b890); at('legno', -0.05, 2.17, du, 0.16, 0.16, 1.35, tim); at('pietra', -0.3, 0.08, du, 0.7, 0.16, 1.3);
     win(-0.03, 1.55, du > 0 ? du - w * 0.42 : du + w * 0.42, 0.85, 0.85, false); if (r.chance(0.6)) win(1.6, 1.55, w / 2 + 0.03, 0.8, 0.85, true);
     let f = 0; for (let k = 0; k < fl; k++) {
       f = -0.38 * (k + 1); const y = h0 + hf * k, D = dep - f, m = f + D / 2;
@@ -182,11 +184,11 @@ export class World {
     const top = h0 + hf * fl, D = dep - f, xc = side * (X + f + D / 2), rc = r.pick([0xffffff, 0xd0b8a8, 0xb8c0b8, 0xe0c0a0]);
     if (r.chance(0.65)) { // timpano verso la strada
       const H = w * 0.62, a = Math.atan2(H, w / 2), l = Math.hypot(H, w / 2) + 0.55; this.put('timpano', xc, top, zc, D - 0.1, H, w, 0, tint);
-      for (const s of [-1, 1]) this.put('tetto', xc - side * 0.2, top + H / 2 - 0.08, zc + s * (w / 4 + 0.13), l, 0.16, D + 0.9, -Math.PI / 2 * s, rc, 0, -a);
+      for (const s of [-1, 1]) this.put(roof, xc - side * 0.2, top + H / 2 - 0.08, zc + s * (w / 4 + 0.13), l, thick, D + 0.9, -Math.PI / 2 * s, rc, 0, -a);
       const x = f - 0.02; at('legno', x, top + H * 0.42, 0, 0.12, H * 0.84, 0.15, tim); at('legno', x, top + H * 0.4, 0, 0.12, 0.14, w * 0.58, tim); for (const s of [-1, 1]) at('legno', f - 0.62, top + H / 2 - 0.05, s * w * 0.27, 0.1, l, 0.2, tim, -s * (Math.PI / 2 - a)); if (w > 5.5) win(x, top + H * 0.2, -w * 0.13, 0.5, 0.6, false);
     } else {
       const H = D * 0.5, a = Math.atan2(H, D / 2), l = Math.hypot(H, D / 2) + 0.6; this.put('timpano', xc, top, zc, w - 0.1, H, D, Math.PI / 2, tint);
-      for (const s of [-1, 1]) this.put('tetto', xc + s * (D / 4 + 0.13), top + H / 2 - 0.08, zc, l, 0.16, w + 0.7, 0, rc, 0, -s * a);
+      for (const s of [-1, 1]) this.put(roof, xc + s * (D / 4 + 0.13), top + H / 2 - 0.08, zc, l, thick, w + 0.7, 0, rc, 0, -s * a);
       at('legno', f + D / 2, top + H * 0.42, w / 2 + 0.0, 0.15, H * 0.84, 0.12, tim); at('legno', f + D / 2, top + H * 0.36, w / 2 + 0.0, D * 0.62, 0.14, 0.12, tim);
     }
     const cu = r.range(-0.25, 0.25) * w; at('mattoni', f + D * 0.7, top + 2.4, cu, 0.75, 4, 0.75); if (r.chance(0.7)) this.put('bruma', side * (X + f + D * 0.7), top + 7.4, zc + cu, 3.2, 7, 1, 0, [0.6, 0, 1]); // fumo dal camino
@@ -197,8 +199,8 @@ export class World {
     for (const s of [-1, 1]) {
       let z = z0 - 0.3; const end = z0 - L;
       while (z > end + 4.8) { let w = r.range(5, zone === 2 ? 8.2 : 7.4); if (z - w < end + 4.8) w = z - end - 0.3; w = Math.min(w, 9); this.house(r, s, z - w / 2, w, zone); z -= w + (r.chance(zone === 2 ? 0.25 : 0.6) ? r.range(0.8, 2.4) : 0.12); }
-      this.put('pietra', s * 5.85, 0.07, z0 - L / 2, 1.7, 0.14, L, 0, 0xb8b4ac); // marciapiede
-      for (let k = 0; k < 5; k++) { const x = s * r.range(5.4, 6.2), zz = z0 - r() * L; if (r.chance(0.55)) { const n = r.int(1, 3); for (let a = 0; a < n; a++) this.put('botte', x, 0.62, zz - a * 0.88, 1, 0.96, 1, r() * 6, r.pick([0xffffff, 0xc8a888])); this.put('ombra', x, 0.16, zz - n * 0.44 + 0.44, 1.5, 1, n + 0.6); } else { const b = r.range(0.5, 0.85); this.put('legno', x, 0.14 + b / 2, zz, b, b, b, r() * 6, 0xc8a880); this.put('ombra', x, 0.16, zz, b * 2, 1, b * 2); } }
+      this.put('lastrico', s * 5.85, 0.07, z0 - L / 2, 1.7, 0.14, L, 0, 0xb8b4ac); // marciapiede
+      for (let k = 0; k < 5; k++) { const x = s * r.range(5.4, 6.2), zz = z0 - r() * L; if (r.chance(0.55)) { const n = r.int(1, 3); for (let a = 0; a < n; a++) this.put('botte', x, 0.62, zz - a * 0.88, 1, 0.96, 1, r() * 6, r.pick([0xffffff, 0xc8a888])); this.put('ombra', x, 0.16, zz - n * 0.44 + 0.44, 1.5, 1, n + 0.6); } else { const b = r.range(0.5, 0.85); const k2 = b * 1.35, a = r() * 6; this.put('cassa', x, 0.14, zz, k2, k2, k2, a); if (r.chance(0.6)) this.put('cassa', x, 0.14 + k2 * 0.42, zz, k2 * 0.85, k2 * 0.85, k2 * 0.85, a + r.range(-0.5, 0.5)); this.put('ombra', x, 0.16, zz, b * 2, 1, b * 2); } }
       if (r.chance(0.45)) this.parked(r, s * 5.0, z0 - r.range(5, 25)); if (r.chance(0.5)) this.post(s * 5.15, z0 - r.range(2, 28), s, 0.9);
       for (let k = 0; k < 5; k++) { const w = r.range(6, 9), h = r.range(6, 10), z = z0 - (k + 0.5) * 6, x = s * r.range(19, 24); if (k % 2) continue; this.put('intonaco', x, h / 2, z, 7, h, w, 0, 0x8a8478); for (const q of [-1, 1]) this.put('tetto', x, h + w * 0.28, z + q * w * 0.27, w * 0.82, 0.2, 7.6, -Math.PI / 2 * q, 0xb0a498, 0, -0.85); }
       for (let k = 0; k < 14; k++) this.put('erba', s * r.range(5.0, 6.6), 0, z0 - r() * L, 0.5, 0.45, 0.5, r() * 6, 0xc8c090);
@@ -213,8 +215,8 @@ export class World {
     if (i % 14 >= 13 || i * L >= ZONE[3] - 30) return; const n = i < 5 ? 1 : r.chance(0.35 + zone * 0.1) ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const z = z0 - 5 - k * 14 - r() * 5, t = r();
-      if (t < 0.4) { const x = r.range(-1.6, 1.6), w = r.range(4.2, 6); if (zone === 0) this.put('tronco', x, 0.38, z, w, 0.8, 0.8, r.range(-0.1, 0.1), [2.3, 2.1, 1.9]); else { for (const s of [-1, 1]) { this.put('legno', x + s * w * 0.4, 0.45, z, 0.12, 1.1, 0.12, 0, [1.5, 1.3, 1.1], 0.6); this.put('legno', x + s * w * 0.4, 0.45, z, 0.12, 1.1, 0.12, 0, [1.5, 1.3, 1.1], -0.6); } this.put('legno', x, 0.78, z, w, 0.16, 0.16, 0, [1.5, 1.3, 1.1]); this.put('legno', x, 0.42, z, w, 0.12, 0.12, 0, 0xc8a880); } this.put('ombra', x, 0.03, z, w * 1.15, 1, 1.7); this.S.obst.push({ x, z, w: w / 2, d: 0.45, h: 0.85, low: 1 }); }
-      else if (t < 0.75) { const x = r.range(-3.6, 3.6); if (zone === 0) { this.put('sasso', x, 0.3, z, 2.1, 1.7, 1.7, r() * 6, [1.7, 1.7, 1.7]); this.put('sasso', x + 0.7, 0.15, z + 0.5, 0.9, 0.7, 0.8, r() * 6); } else { this.put('botte', x - 0.45, 0.5, z, 1, 1, 1, 0); this.put('botte', x + 0.45, 0.5, z, 1, 1, 1, 0.8); this.put('botte', x, 1.42, z, 0.95, 0.9, 0.95, 0.4); } this.put('ombra', x, 0.03, z, 3, 1, 2.6); this.S.obst.push({ x, z, w: 0.95, d: 0.7, h: 1.5 }); }
+      if (t < 0.4) { const x = r.range(-1.6, 1.6), w = r.range(4.2, 6); if (zone === 0) this.put('tronco', x, 0.38, z, w, 0.8, 0.8, r.range(-0.1, 0.1), 0xffffff); else { for (const s of [-1, 1]) { this.put('legno', x + s * w * 0.4, 0.45, z, 0.12, 1.1, 0.12, 0, [1.5, 1.3, 1.1], 0.6); this.put('legno', x + s * w * 0.4, 0.45, z, 0.12, 1.1, 0.12, 0, [1.5, 1.3, 1.1], -0.6); } this.put('legno', x, 0.78, z, w, 0.16, 0.16, 0, [1.5, 1.3, 1.1]); this.put('legno', x, 0.42, z, w, 0.12, 0.12, 0, 0xc8a880); } this.put('ombra', x, 0.03, z, w * 1.15, 1, 1.7); this.S.obst.push({ x, z, w: w / 2, d: 0.45, h: 0.85, low: 1 }); }
+      else if (t < 0.75) { const x = r.range(-3.6, 3.6); if (zone === 0) { this.put('sasso', x, 0.3, z, 2.1, 1.7, 1.7, r() * 6, 0xffffff); this.put('sassoB', x + 0.7, 0.15, z + 0.5, 0.9, 0.7, 0.8, r() * 6); } else { this.put('botte', x - 0.45, 0.5, z, 1, 1, 1, 0); this.put('botte', x + 0.45, 0.5, z, 1, 1, 1, 0.8); this.put('botte', x, 1.42, z, 0.95, 0.9, 0.95, 0.4); } this.put('ombra', x, 0.03, z, 3, 1, 2.6); this.S.obst.push({ x, z, w: 0.95, d: 0.7, h: 1.5 }); }
       else if (zone > 0) { const x = r.pick([-1, 1]) * r.range(2.4, 3.4); this.parked(r, x, z); this.S.obst.push({ x, z, w: 0.85, d: 1.4, h: 1.7 }); }
     }
   }

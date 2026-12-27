@@ -20,7 +20,7 @@ L'auto è diventata un cavallo, i lampioni lanterne, le auto parcheggiate carri.
 |---|---|---|
 | 1 | Pannello di prova con fps, draw call, triangoli | `src/main.js` |
 | 2 | Instancing, seme fisso, blocchi riusati | `src/world.js` |
-| 3 | Texture PBR generate su canvas | `src/textures.js`, `src/materials.js` |
+| 3 | Materiali PBR (colore, normali, rugosità, occlusione) | `src/photo.js`, `src/textures.js`, `src/materials.js` |
 | 4 | Riflesso planare e pozzanghere | `src/render.js` |
 | 5 | Materiali emissivi e bloom | `src/world.js`, `src/render.js` |
 | 6 | Coni di luce e nebbia bassa | `src/world.js`, `src/materials.js` |
@@ -33,7 +33,15 @@ Il pulsante **Misura il costo di ogni effetto** crea la classifica dei pesi sul 
 
 ## Grafica
 
-Tutto è generato dal codice, senza file scaricati né servizi a pagamento. Oltre alle 10 tecniche: foschia illuminata dalla luna, foglie traslucide, occlusione ambientale a schermo (livelli medio e alto), criniera e coda a ciocche, pieghe degli abiti, finestre piombate, fumo dai camini, foglie che cadono.
+Materiali, foglie e oggetti (botti, casse, forziere, massi, tronchi, ceppi) sono fotografie e scansioni di [Poly Haven](https://polyhaven.com), gratuite e con licenza CC0: si possono usare, modificare e distribuire liberamente. Sono incorporate in `robin-hood.html`, che quindi funziona anche senza rete.
+
+- Superfici: cobblestone_floor_04, brown_mud_03, forest_leaves_02, castle_wall_slates, castle_brick_02_red, rough_plaster_broken, old_planks_02, roof_07, thatch_roof_angled, bark_brown_02, pine_bark, medieval_wood, rough_linen
+- Vegetazione: island_tree_02, fir_tree_01, jacaranda_tree, grass_medium_01
+- Oggetti: wine_barrel_01, wooden_crate_01, treasure_chest, rock_moss_set_01, dead_tree_trunk_02, tree_stump_01
+
+Personaggi, cavalli, case, cielo e luci sono generati dal codice. Oltre alle 10 tecniche: foschia illuminata dalla luna, foglie traslucide, occlusione ambientale a schermo (livelli medio e alto), criniera e coda a ciocche, pieghe degli abiti, finestre piombate, fumo dai camini, foglie che cadono.
+
+Per rigenerare `src/assets`: `python3 scripts/materiali.py <cartella-temporanea>` (servono numpy, scipy, pillow), poi `npm i --no-save meshoptimizer` e `node scripts/modelli.mjs <cartella-temporanea>`.
 
 ## Sviluppo
 

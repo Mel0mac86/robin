@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { fbm, noise, worley, hash, smooth, lerp, clamp, rng } from './util.js';
+import { loadPhotos } from './photo.js';
+import { fbm, noise, smooth, lerp, rng } from './util.js';
 
-// Tecnica 3: mappe di colore, rugosità e normali generate via codice su canvas.
+// Tecnica 3: mappe PBR. Le fotografie arrivano da photo.js; metallo, crini, insegne e rumore nascono via codice su canvas.
 const N = 512;
 function toTex(px, n, srgb) {
   const c = document.createElement('canvas'); c.width = c.height = n;
@@ -34,80 +35,12 @@ function make(fn, bump, n = N) {
 }
 const set = (o, r, g, b, m = 1) => { o.r = r * m; o.g = g * m; o.b = b * m; };
 
-function blocks(u, v, cols, rows, gap, s) {
-  const y = v * rows, r = Math.floor(y), x = u * cols + (r % 2) * 0.5 + (hash(r, 3, s) - 0.5) * 0.3, c = Math.floor(x);
-  const fx = x - c, fy = y - r, w = fbm(u, v, 16, 2, s) * 0.05;
-  const ex = Math.min(fx, 1 - fx) / cols, ey = Math.min(fy, 1 - fy) / rows;
-  return [smooth(gap * 0.4, gap * 2.2, Math.min(ex, ey) + w * 0.12), hash(((c % cols) + cols) % cols, r, s + 5)];
-}
-
 const recipes = {
-  acciottolato: [(u, v, o) => {
-    const w = worley(u + noise(u, v, 8, 3) * 0.02, v, 11, 2), e = smooth(0.03, 0.32, w.f2 - w.f1), id = w.id;
-    const d = fbm(u, v, 8, 4, 9), f = fbm(u, v, 48, 2, 4);
-    set(o, lerp(0.10, 0.36 + id * 0.12, e), lerp(0.085, 0.34 + id * 0.10, e), lerp(0.07, 0.32 + id * 0.06, e), 0.6 + d * 0.5 + f * 0.15);
-    o.h = e * (0.65 + id * 0.2) + f * 0.1; o.k = lerp(0.95, 0.45 + d * 0.35, e);
-  }, 5],
-  fango: [(u, v, o) => {
-    const a = fbm(u, v, 5, 5, 21), b = fbm(u, v, 40, 3, 22), w = worley(u + noise(u, v, 30, 6) * 0.02, v + noise(u, v, 30, 7) * 0.02, 38, 5), k = hash(Math.floor(w.id * 9999), 5), peb = w.id > 0.86 ? smooth(0.12 + k * 0.3, 0.04 + k * 0.12, w.f1) : 0;
-    const lw = worley(u + 0.37, v * 1.0, 17, 6), leaf = w.id <= 0.86 && lw.id > 0.8 ? smooth(0.2, 0.13, lw.f1 * (0.8 + 0.6 * noise(u, v, 60, 8))) : 0;
-    set(o, 0.25, 0.185, 0.125, 0.55 + a * 0.6 + b * 0.3);
-    if (peb) { o.r = lerp(o.r, 0.2 + k * 0.18, peb); o.g = lerp(o.g, 0.18 + k * 0.17, peb); o.b = lerp(o.b, 0.15 + k * 0.15, peb); }
-    if (leaf) { o.r = lerp(o.r, 0.3, leaf); o.g = lerp(o.g, 0.17, leaf); o.b = lerp(o.b, 0.06, leaf); }
-    o.h = a * 0.7 + b * 0.18 + peb * 0.22; o.k = lerp(0.62 + b * 0.35, 0.5, peb);
-  }, 7],
-  muschio: [(u, v, o) => {
-    const a = fbm(u, v, 6, 4, 31), b = fbm(u, v, 60, 3, 32), w = worley(u, v, 34, 8), leaf = w.id > 0.6 ? smooth(0.42, 0.3, w.f1) : 0;
-    set(o, 0.10 + a * 0.1, 0.17 + a * 0.13, 0.06, 0.5 + b);
-    if (leaf) { const t = hash(Math.floor(w.id * 9999), 1); o.r = lerp(o.r, 0.3 + t * 0.22, leaf); o.g = lerp(o.g, 0.17 + t * 0.1, leaf); o.b = lerp(o.b, 0.06, leaf); }
-    o.h = a * 0.4 + b * 0.45 + leaf * 0.15; o.k = 0.92 - leaf * 0.25;
-  }, 5],
-  pietra: [(u, v, o) => {
-    const [e, id] = blocks(u, v, 4, 8, 0.012, 41), d = fbm(u, v, 5, 5, 42), f = fbm(u, v, 40, 3, 43), moss = smooth(0.55, 0.75, fbm(u, v, 4, 4, 44));
-    set(o, lerp(0.2, 0.42 + id * 0.12, e), lerp(0.185, 0.40 + id * 0.10, e), lerp(0.16, 0.36 + id * 0.08, e), 0.55 + d * 0.5 + f * 0.25);
-    o.r = lerp(o.r, 0.13, moss * 0.6); o.g = lerp(o.g, 0.19, moss * 0.6); o.b = lerp(o.b, 0.09, moss * 0.6);
-    o.h = e * (0.6 + id * 0.15) + f * 0.22; o.k = 0.72 + d * 0.25;
-  }, 6],
-  mattoni: [(u, v, o) => {
-    const [e, id] = blocks(u, v, 6, 18, 0.006, 51), d = fbm(u, v, 5, 5, 52), f = fbm(u, v, 50, 2, 53);
-    set(o, lerp(0.36, 0.44 + id * 0.16, e), lerp(0.33, 0.2 + id * 0.07, e), lerp(0.28, 0.13 + id * 0.04, e), 0.5 + d * 0.55 + f * 0.2);
-    o.h = e * 0.7 + f * 0.2; o.k = 0.78 + f * 0.2;
-  }, 5],
-  intonaco: [(u, v, o) => {
-    const a = fbm(u, v, 4, 5, 61), f = fbm(u, v, 48, 3, 62), drip = fbm(u, v, 24, 3, 63, 2);
-    const crack = smooth(0.018, 0.0, Math.abs(fbm(u, v, 5, 4, 64) - 0.5)) * smooth(0.5, 0.62, fbm(u, v, 3, 2, 65));
-    set(o, 0.74, 0.66, 0.51, (0.62 + a * 0.45) * (1 - 0.35 * smooth(0.5, 0.8, drip)) * (0.92 + f * 0.16) * (1 - crack * 0.6));
-    o.h = 0.5 + a * 0.3 + f * 0.18 - crack * 0.45; o.k = 0.86 + f * 0.14;
-  }, 4],
-  legno: [(u, v, o) => {
-    const w = noise(u, v, 4, 71) * 0.05, g = fbm(u + w, v, 40, 3, 72, 3), g2 = noise(u + w, v, 128, 73, 4), pl = Math.abs(((u * 4) % 1) - 0.5) * 2, gap = smooth(0.94, 0.985, pl);
-    const id = hash(Math.floor(u * 4 + 0.5) % 4, 2, 9);
-    set(o, 0.36, 0.235, 0.14, (0.45 + g * 0.75 + (id - 0.5) * 0.25) * (0.85 + g2 * 0.3) * (1 - gap * 0.75));
-    o.h = g * 0.6 + g2 * 0.25 - gap * 0.6 + 0.2; o.k = 0.7 + g2 * 0.2;
-  }, 4],
-  scandole: [(u, v, o) => {
-    const rows = 12, y = v * rows, r = Math.floor(y), fy = y - r, x = u * 11 + hash(r, 1, 81) * 3, c = Math.floor(x), fx = x - c, id = hash(c % 11, r, 82);
-    const g = Math.min(fx, 1 - fx), e = smooth(0.01, 0.08, g), low = fy < 0.9 + id * 0.09 ? 1 : 0.35, f = fbm(u, v, 40, 3, 83), moss = smooth(0.55, 0.72, fbm(u, v, 5, 4, 84));
-    set(o, 0.27 + id * 0.1, 0.19 + id * 0.05, 0.14 + id * 0.02, (0.55 + f * 0.7) * (0.45 + 0.55 * e) * low);
-    o.r = lerp(o.r, 0.13, moss * 0.65); o.g = lerp(o.g, 0.18, moss * 0.65); o.b = lerp(o.b, 0.08, moss * 0.65);
-    o.h = fy * 0.6 * e * low + f * 0.15; o.k = 0.6 + f * 0.3;
-  }, 5],
-  corteccia: [(u, v, o) => {
-    const w = noise(u, v, 5, 91) * 0.12, a = Math.abs(fbm(u + w, v, 10, 4, 92, 3) - 0.5) * 2, f = fbm(u, v, 40, 3, 93), moss = smooth(0.52, 0.7, fbm(u, v, 4, 4, 94));
-    const r = smooth(0.02, 0.3, a);
-    set(o, 0.25, 0.185, 0.13, (0.3 + r * 0.7) * (0.6 + f * 0.7));
-    o.r = lerp(o.r, 0.14, moss * 0.7); o.g = lerp(o.g, 0.21, moss * 0.7); o.b = lerp(o.b, 0.08, moss * 0.7);
-    o.h = r * 0.75 + f * 0.2; o.k = 0.85 + f * 0.12;
-  }, 7],
   metallo: [(u, v, o) => {
     const f = fbm(u, v, 8, 5, 101), rust = smooth(0.52, 0.68, f), sc = smooth(0.86, 0.95, noise(u + v * 0.3, v, 6, 102, 170)) * 0.5, d = fbm(u, v, 50, 2, 103);
     set(o, lerp(0.44, 0.32, rust), lerp(0.46, 0.16, rust), lerp(0.5, 0.07, rust), 0.75 + d * 0.35 + sc);
     o.h = 0.5 + rust * d * 0.5 - sc * 0.2; o.k = lerp(0.32 + d * 0.15 - sc * 0.15, 0.92, rust);
   }, 3],
-  stoffa: [(u, v, o) => {
-    const wv = (Math.sin(u * Math.PI * 128) * Math.sin(v * Math.PI * 128)) * 0.5 + 0.5, f = fbm(u, v, 6, 5, 111);
-    set(o, 1, 1, 1, 0.72 + f * 0.36 + wv * 0.08); o.h = wv * 0.5 + f * 0.5; o.k = 0.75 + f * 0.25;
-  }, 2.2],
 };
 
 function card(n, draw) {
@@ -116,48 +49,10 @@ function card(n, draw) {
   const t = finish(new THREE.CanvasTexture(c), true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
 }
-function leafShape(g, x, y, l, w, a, col) {
-  g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col;
-  g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(w, l * 0.4, 0, l); g.quadraticCurveTo(-w, l * 0.4, 0, 0); g.fill();
-  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, l * 0.9); g.stroke(); g.restore();
-}
 const cards = {
-  foglie: () => card(512, (g, n) => { // rametti con foglie lobate: più scure sotto, più chiare sopra
-    const r = rng(5); g.lineCap = 'round';
-    for (let t = 0; t < 26; t++) {
-      const a = r() * 6.28, L = r.range(0.24, 0.44) * n, sx = n / 2 + Math.cos(a + 2) * r() * 60, sy = n / 2 + Math.sin(a + 2) * r() * 60;
-      g.strokeStyle = '#3a2c1a'; g.lineWidth = 4; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a) * L, sy + Math.sin(a) * L); g.stroke();
-      for (let i = 0; i < 11; i++) { const p = 0.2 + (i / 11) * 0.8, s = i % 2 ? 1 : -1, k = (0.5 + (t / 26) * 0.55) * r.range(0.85, 1.15), y = r.chance(0.12) ? 1.6 : 1; leafShape(g, sx + Math.cos(a) * L * p, sy + Math.sin(a) * L * p, r.range(26, 44), r.range(11, 17), a - 1.57 + s * r.range(0.5, 1.2), `rgb(${66 * k * y | 0},${106 * k | 0},${34 * k | 0})`); }
-    }
-  }),
   crini: () => card(256, (g, n) => { // ciocche sottili, piene in alto e sfrangiate in basso
     const r = rng(9); g.lineCap = 'round';
     for (let i = 0; i < 150; i++) { const x = r.range(0.1, 0.9) * n, h = r.range(0.5, 1) * n, k = r.range(0.45, 1) * 255 | 0, b = r.range(-26, 26); g.strokeStyle = `rgb(${k},${k},${k})`; g.lineWidth = r.range(1.5, 4.5); g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + b * 0.3, h * 0.35, x - b, h * 0.7, x + b, h); g.stroke(); }
-  }),
-  aghi: () => card(256, (g, n) => {
-    const r = rng(6); g.lineCap = 'round';
-    for (let b = 0; b < 9; b++) {
-      const y0 = 14 + b * 26, s = b % 2 ? 1 : -1; let x = n / 2;
-      for (let i = 0; i < 46; i++) {
-        x = n / 2 + (i / 46) * s * n * 0.46; const y = y0 + (i / 46) * 34, k = r.range(0.5, 1), L = 15 * (1.15 - i / 46);
-        g.strokeStyle = `rgb(${44 * k | 0},${82 * k | 0},${46 * k | 0})`; g.lineWidth = 2.6;
-        for (const q of [-1, 1]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + s * L * 0.6, y + q * L); g.stroke(); }
-      }
-    }
-  }),
-  erba: () => card(256, (g, n) => {
-    const r = rng(7);
-    for (let i = 0; i < 46; i++) {
-      const x = r.range(0.2, 0.8) * n, h = r.range(0.4, 0.97) * n, b = (x - n / 2) * 0.7 + r.range(-40, 40), k = r.range(0.5, 1);
-      g.fillStyle = `rgb(${88 * k | 0},${112 * k | 0},${42 * k | 0})`;
-      g.beginPath(); g.moveTo(x - 4, n); g.quadraticCurveTo(x, n - h * 0.6, x + b, n - h); g.quadraticCurveTo(x + 5, n - h * 0.5, x + 5, n); g.fill();
-    }
-  }),
-  felce: () => card(256, (g, n) => {
-    for (let i = 0; i < 26; i++) {
-      const t = i / 26, y = n - t * n * 0.95, l = Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.22)) * n * 0.44, k = 0.6 + t * 0.4;
-      for (const s of [-1, 1]) leafShape(g, n / 2, y, l, 9, s * -1.9 + (s > 0 ? Math.PI * 0 : 0), `rgb(${60 * k | 0},${108 * k | 0},${42 * k | 0})`);
-    }
   }),
   insegne: () => card(1024, (g, n) => {
     const q = n / 4, r = rng(8), names = ['Il Cervo', 'La Corona', 'Al Boccale', 'Tre Frecce', 'La Luna', 'Il Pesce', 'Fornaio', 'Fabbro'];
@@ -193,7 +88,7 @@ const cards = {
 };
 
 export async function buildTextures(step) {
-  const T = {};
+  const T = await loadPhotos(step);
   for (const [k, [fn, b]] of Object.entries(recipes)) { T[k] = make(fn, b); await step(); }
   for (const [k, f] of Object.entries(cards)) T[k] = f();
   // rumore per pozzanghere, nuvole, polvere

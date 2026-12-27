@@ -31,7 +31,7 @@ export function patch(m, o = {}) {
         bs=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
       #endif
       vec3 bp=position*bs, an=abs(normal); vec2 q, z;
-      if(an.x>an.y&&an.x>an.z){q=bp.zy;z=bs.zy;}else if(an.y>an.z*.9){q=${o.roof ? 'vec2(bp.z,-abs(bp.x))' : 'bp.xz'};z=bs.xz;}else{q=bp.xy;z=bs.xy;}
+      if(an.x>an.y&&an.x>an.z){q=bp.zy;z=bs.zy;}else if(an.y>an.z*.9){q=${o.roof ? 'vec2(bp.z,bp.x*(instanceMatrix[0].y<0.?-1.:1.))' : 'bp.xz'};z=bs.xz;}else{q=bp.xy;z=bs.xy;}
       ${o.grain ? 'if(z.x>z.y) q=q.yx;' : ''}
       q=q*${o.box.toFixed(3)}+floor(vRnd*13.)*.37;
       #ifdef USE_MAP
@@ -59,7 +59,7 @@ export function patch(m, o = {}) {
     if (m.map && !o.cut && !o.atlas) f = f.replace('#include <map_fragment>', `#include <map_fragment>
       diffuseColor.rgb=mix(diffuse*textureLod(map,vMapUv,12.).rgb,diffuseColor.rgb,uPBR);`);
     if (m.roughnessMap) f = f.replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb*=mix(1.,.72+.56*texture2D(roughnessMap,vRoughnessMapUv*5.3+.31).r,uPBR);`); // grana fine da vicino
+      ${o.pho ? 'diffuseColor.rgb*=mix(1.,mix(1.,texture2D(roughnessMap,vRoughnessMapUv).b,.75),uPBR*uAO);' : 'diffuseColor.rgb*=mix(1.,.72+.56*texture2D(roughnessMap,vRoughnessMapUv*5.3+.31).r,uPBR);'}`); // foto: occlusione delle fughe; codice: grana fine da vicino
     f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef USE_NORMALMAP
         normal=normalize(mix(nonPerturbedNormal,normal,uPBR));
@@ -90,15 +90,18 @@ const std = (t, p) => new THREE.MeshStandardMaterial({ ...(t || {}), ...p });
 export function buildMaterials(T) {
   const cut = { alphaTest: 0.42, vertexColors: true, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.35 };
   return {
-    pietra: patch(std(T.pietra, {}), { box: 0.33, ao: 1 }),
-    mattoni: patch(std(T.mattoni, {}), { box: 0.5, ao: 1 }),
-    intonaco: patch(std(T.intonaco, {}), { box: 0.24, ao: 1 }),
-    legno: patch(std(T.legno, {}), { box: 0.7, grain: 1, ao: 1 }),
-    tetto: patch(std(T.scandole, {}), { box: 0.36, roof: 1 }),
-    corteccia: patch(std(T.corteccia, {}), { ao: 1 }),
+    pietra: patch(std(T.pietra, {}), { box: 0.36, ao: 1, pho: 1 }),
+    mattoni: patch(std(T.mattoni, {}), { box: 0.5, ao: 1, pho: 1 }),
+    intonaco: patch(std(T.intonaco, {}), { box: 0.3, ao: 1, pho: 1 }),
+    legno: patch(std(T.legno, {}), { box: 0.7, grain: 1, ao: 1, pho: 1 }),
+    tetto: patch(std(T.scandole, {}), { box: 0.4, roof: 1, pho: 1 }),
+    lastrico: patch(std(T.acciottolato, {}), { box: 0.42, ao: 1, pho: 1 }),
+    tettoPaglia: patch(std(T.paglia, {}), { box: 0.5, roof: 1, pho: 1 }),
+    porta: patch(std(T.porta, {}), { box: 0.8, ao: 1, pho: 1 }),
+    corteccia: patch(std(T.corteccia, {}), { ao: 1, pho: 1 }), cortecciaPino: patch(std(T.cortecciaPino, {}), { ao: 1, pho: 1 }),
+    ...Object.fromEntries(Object.entries({ botte: [2.1, 1.9, 1.6], cassa: [1.2, 1.35, 1.3], forziere: [1.5, 1.4, 1.2], sasso: [2.6, 2.8, 3], tronco: [2.4, 2.3, 2.2], ceppo: [1.4, 1.4, 1.4] }).map(([k, c]) => [k, patch(std(T[k], { color: new THREE.Color(...c) }), { ao: 1, pho: 1 })])), // modelli con le loro foto
     metallo: patch(std(T.metallo, { metalness: 0.75 }), { box: 0.9 }),
-    roccia: patch(std(T.intonaco, { color: 0x6f757a, normalScale: new THREE.Vector2(2.2, 2.2) }), { box: 0.5, ao: 1 }),
-    paglia: patch(std(T.stoffa, { color: 0x94733a }), { box: 1.2, ao: 1 }),
+    paglia: patch(std(T.paglia, {}), { box: 0.9, ao: 1, pho: 1 }),
     vetro: patch(std(null, { color: 0x20242a, roughness: 0.15, emissive: 0xffffff, emissiveIntensity: 1 }), { glow: 1 }),
     finestra: patch(std(null, { color: 0x20242a, roughness: 0.12, emissive: 0xffffff, emissiveIntensity: 1.5 }), { pane: 1, glow: 1 }),
     crini: patch(std(null, { map: T.crini, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true, roughness: 0.55 }), { cut: 1 }),

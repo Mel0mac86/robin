@@ -32,7 +32,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, innerWidt
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 async function boot() {
-  let n = 0; const T = await buildTextures(() => { $('play').textContent = `Preparo la foresta… ${Math.min(95, Math.round((++n / 13) * 95))}%`; return tick(); });
+  let n = 0; const T = await buildTextures(() => { $('play').textContent = `Preparo la foresta… ${Math.min(95, Math.round((++n / 21) * 95))}%`; return tick(); });
   U.uNoise.value = T.rumore; const mats = buildMaterials(T); buildCharacters(mats); await tick();
   R = new Render($('c'), scene, cam, T); world = new World(scene, mats); game = new Game(scene, mats, world, ui); game.cam = cam; for (const l of [game.pBarrel, game.pCoin]) l.m.castShadow = true;
   if (coarse) $('keys').innerHTML = [['A sinistra', 'trascina per guidare, su e giù per il passo'], ['A destra', 'tocca, tieni e rilascia per tirare'], ['Salta', 'il pulsante tondo']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
