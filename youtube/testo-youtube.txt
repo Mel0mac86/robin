@@ -6,8 +6,8 @@ Run through Sherwood Forest as Robin Hood! See the whole adventure through Robin
 
 CHOOSE YOUR POWER!
 ★ Easy: do each move 1 time
-★★ Medium: do each move 2 times
-★★★ Hard: do each move 3 times
+★★ Strong: do each move 2 times
+★★★ Hero: do each move 3 times
 
 CHAPTERS
 0:00 Choose your power + warm-up
