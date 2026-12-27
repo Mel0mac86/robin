@@ -244,3 +244,4 @@ export class Horse {
   }
 }
 export const gear = () => G;
+export { humanPrims, HR, folds, beltOver };

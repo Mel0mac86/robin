@@ -11,6 +11,8 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@fontsource/grenze-gotisch": "^6.0.1",
+    "@fontsource/lilita-one": "^6.0.0",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4"
   }
