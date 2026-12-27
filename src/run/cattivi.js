@@ -44,6 +44,28 @@ export function creaCattivi() {
   }
   return out;
 }
+// ---------- Prima persona: si vedono solo il braccio che colpisce e la gamba che calcia ----------
+export function creaOcchi(T) {
+  const g = new THREE.Group(), cuoio = (c) => mat(c, { roughness: 0.62, normalMap: T.fango.normalMap, normalScale: new THREE.Vector2(0.25, 0.25) }), stoffa = mat(0x2f8a3c, { roughness: 0.95 }), scuro = cuoio(0x6a3e1e), chiaro = cuoio(0x8a5428), suola = mat(0x24160c, { roughness: 0.9 }), oro = mat(0xffc23c, { metalness: 1, roughness: 0.28, emissive: 0xff9010, emissiveIntensity: 0.2 });
+  const giro = (pts, m, seg = 28) => { const k = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), m); return k; };
+  const pieghe = (k, a) => { const P = k.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), q = Math.atan2(P.getZ(i), P.getX(i)), f = 1 + a * Math.sin(y * 42 + Math.sin(q * 2) * 1.6); P.setX(i, P.getX(i) * f); P.setZ(i, P.getZ(i) * f); } k.geometry.computeVertexNormals(); return k; };
+  const L = (a, b, r1, r2, n = 26) => Array.from({ length: n + 1 }, (_, i) => [r1 + (r2 - r1) * (i / n), a + (b - a) * (i / n)]);
+  // braccio lungo l'asse Y: manica, bracciale allacciato, pugno chiuso nel guanto
+  const braccio = new THREE.Group(); braccio.add(pieghe(giro(L(-0.9, -0.28, 0.105, 0.075), stoffa), 0.055), giro([[0.066, -0.32], [0.078, -0.31], [0.074, -0.2], [0.062, -0.06], [0.058, -0.05]], chiaro)); for (const [y, r] of [[-0.305, 0.079], [-0.065, 0.063]]) braccio.add(pezzo('toro', oro, [0, y, 0], [r, r, r * 0.7], [Math.PI / 2, 0, 0]));
+  for (let i = 0; i < 4; i++) for (const q of [-1, 1]) braccio.add(pezzo('box', suola, [0, -0.25 + i * 0.05, 0.071 - i * 0.003], [0.058, 0.009, 0.01], [0, 0, q * 0.6]));
+  braccio.add(pezzo('sfera', scuro, [0, 0.0, 0], [0.058, 0.07, 0.05]), pezzo('sfera', scuro, [0, 0.045, 0.002], [0.072, 0.062, 0.056])); for (let i = 0; i < 4; i++) braccio.add(pezzo('sfera', scuro, [-0.051 + i * 0.034, 0.088 - Math.abs(i - 1.4) * 0.006, 0.014], [0.021, 0.03, 0.036])); braccio.add(pezzo('sfera', scuro, [-0.062, 0.035, 0.03], [0.024, 0.045, 0.026], [0, 0, -0.5]));
+  // gamba: calzone verde, stivale con risvolto, fibbia e suola; il piede è di profilo
+  const gamba = new THREE.Group(); gamba.add(pieghe(giro(L(-1.1, -0.42, 0.17, 0.115), stoffa), 0.05), giro([[0.09, -0.5], [0.128, -0.49], [0.135, -0.4], [0.122, -0.385], [0.1, -0.4]], chiaro), pieghe(giro(L(-0.42, 0.0, 0.102, 0.074), scuro), 0.022)); gamba.add(pezzo('toro', chiaro, [0, -0.1, 0], [0.088, 0.088, 0.11], [Math.PI / 2, 0, 0]), pezzo('box', oro, [0.02, -0.1, 0.094], [0.05, 0.05, 0.014]), pezzo('box', scuro, [0.02, -0.1, 0.099], [0.028, 0.028, 0.012]));
+  gamba.add(pezzo('sfera', scuro, [0, 0.02, 0], [0.082, 0.085, 0.078]), pezzo('sfera', scuro, [-0.1, 0.035, 0], [0.13, 0.066, 0.072]), pezzo('sfera', scuro, [-0.2, 0.045, 0], [0.085, 0.056, 0.07])); gamba.add(pezzo('box', suola, [-0.02, 0.105, 0], [0.13, 0.045, 0.13]), pezzo('cil', suola, [-0.19, 0.097, 0], [0.1, 0.03, 0.07]), pezzo('box', suola, [-0.12, 0.097, 0], [0.16, 0.03, 0.135]));
+  for (const k of [braccio, gamba]) k.traverse((o) => { o.castShadow = false; o.frustumCulled = false; }); g.add(braccio, gamba); g.visible = false; return { g, braccio, gamba };
+}
+const SU = new THREE.Vector3(0, 1, 0), da0 = new THREE.Vector3(), a0 = new THREE.Vector3(), qv = new THREE.Quaternion();
+// e = 0 fuori campo, e = 1 colpo a segno
+export function occhi(io, colpo, e) {
+  const s = colpo?.at(-1) === 'L' ? -1 : 1, calcio = colpo?.[0] === 'c'; io.braccio.visible = !!colpo && !calcio && e > 0.01; io.gamba.visible = !!colpo && calcio && e > 0.01; if (e <= 0.01) return calcio && !!colpo;
+  const k = calcio ? io.gamba : io.braccio, u = 1 - e; if (calcio) { da0.set(s * (0.72 + u * 0.5), -0.72 - u * 0.7, -0.75 + u * 0.3); a0.set(s * (0.13 + u * 0.7), -0.16 - u * 0.75, -1.35 + u * 0.6); } else { da0.set(s * (0.62 + u * 0.3), -0.62 - u * 0.5, -0.2 + u * 0.3); a0.set(s * (0.05 + u * 0.5), -0.1 - u * 0.55, -1.02 + u * 0.6); }
+  k.position.copy(a0); k.quaternion.copy(qv.setFromUnitVectors(SU, a0.clone().sub(da0).normalize())); k.scale.set(s, 1, 1); return calcio;
+}
 
 // ---------- Pose di Robin nella lotta ----------
 export function guardia(h, t, b, k) { const s = Math.sin((t / b) * Math.PI * 2); h.pose({ y: 0.89 + s * 0.025, ay: -0.35, cL: 0.5, gL: -0.6, pL: 0.1, cR: -0.35, gR: -0.45, pR: 0.3, bx: -0.12, by: 0.1, tx: 0.08 }, k); h.arm('L', -0.35, -0.72, -0.6, 0.15, 0.55, -0.8, k); h.arm('R', 0.35, -0.75, -0.5, -0.2, 0.65, -0.7, k); }

@@ -51,7 +51,7 @@ export function scaletta(solo) {
     S.t1 = T(k); S.battute = k; t = S.t1;
     // velocità e distanza percorsa, integrate una volta sola
     const N = Math.ceil((S.t1 - S.t0) * H) + 2, D = new Float32Array(N), V = new Float32Array(N), F = new Float32Array(N); let d = 0, fa = 0; for (let i = 0; i < N; i++) {
-      const s = S.t0 + i / H; let v = lv.v; if (S.partenza) v *= 0.62 + 0.38 * smooth(S.partenza, S.partenza + 2, s); for (const a of S.az) { if (a.k === 'F') v *= 1 - smooth(a.t - 0.12, a.t + 0.1, s) * (1 - smooth(a.t + 4 * b - 0.05, a.t + 4 * b + 0.35, s)); if (a.k === 'S') v *= 1 + 0.5 * smooth(a.t - 0.2, a.t + 0.3, s) * (1 - smooth(a.t + 6 * b, a.t + 7 * b, s)); }
+      const s = S.t0 + i / H; let v = lv.v; if (S.partenza) v *= smooth(S.partenza + 0.2, S.partenza + 1.8, s); for (const a of S.az) { if (a.k === 'F') v *= 1 - smooth(a.t - 0.12, a.t + 0.1, s) * (1 - smooth(a.t + 4 * b - 0.05, a.t + 4 * b + 0.35, s)); if (a.k === 'S') v *= 1 + 0.5 * smooth(a.t - 0.2, a.t + 0.3, s) * (1 - smooth(a.t + 6 * b, a.t + 7 * b, s)); }
       v *= 1 - smooth(S.frena[0], S.frena[1], s); D[i] = d; V[i] = v; F[i] = fa; d += v / H; fa += (v / H) * (Math.PI / (1.3 + 0.85 * clamp(v / 13)));
     }
     const at = (A, s) => { const q = clamp((s - S.t0) * H, 0, N - 2), i = Math.floor(q); return A[i] + (A[i + 1] - A[i]) * (q - i); }; S.dist = (s) => at(D, s); S.vel = (s) => at(V, s); S.fase = (s) => at(F, s); S.arena = d;
