@@ -65,6 +65,8 @@ export function patch(m, o = {}) {
         normal=normalize(mix(nonPerturbedNormal,normal,uPBR));
       #endif
       roughnessFactor=mix(.7,roughnessFactor,uPBR);`);
+    if (o.water) f = f.replace('uniform float uTime,', 'uniform sampler2D uNoise; uniform float uTime,').replace('normal=normalize(mix(nonPerturbedNormal,normal,uPBR));', '').replace('#include <normal_fragment_maps>', '').replace('roughnessFactor=mix(.7,roughnessFactor,uPBR);', `
+      { vec2 w=vFogW.xz; vec2 n=texture2D(uNoise,w*vec2(.09,.16)+vec2(uTime*.05,0.)).rg+texture2D(uNoise,w*vec2(.23,.3)-vec2(uTime*.07,uTime*.02)).gr-1.; normal=normalize((viewMatrix*vec4(n.x*.4,1.,n.y*.4,0.)).xyz); diffuseColor.rgb+=vec3(.25,.32,.33)*smoothstep(.1,.4,n.x+n.y)*.2; }`);
     if (o.ao) f = f.replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb*=mix(1.,.3+.7*smoothstep(-.1,1.1,vFogW.y),uAO);`);
     if (o.cut) f = f.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;');
@@ -95,6 +97,7 @@ export function buildMaterials(T) {
     intonaco: patch(std(T.intonaco, {}), { box: 0.3, ao: 1, pho: 1 }),
     legno: patch(std(T.legno, {}), { box: 0.7, grain: 1, ao: 1, pho: 1 }),
     tetto: patch(std(T.scandole, {}), { box: 0.4, roof: 1, pho: 1 }),
+    terra: patch(std(T.fango, {}), { box: 0.3, pho: 1 }), acqua: patch(std(null, { color: 0x0c1c20, roughness: 0.2, metalness: 0.1, envMapIntensity: 1.7 }), { water: 1 }),
     lastrico: patch(std(T.acciottolato, {}), { box: 0.42, ao: 1, pho: 1 }),
     tettoPaglia: patch(std(T.paglia, {}), { box: 0.5, roof: 1, pho: 1 }),
     porta: patch(std(T.porta, {}), { box: 0.8, ao: 1, pho: 1 }),
@@ -115,7 +118,7 @@ export function buildMaterials(T) {
     pelle: patch(std(T.stoffa, { vertexColors: true, roughness: 0.85, normalScale: new THREE.Vector2(0.5, 0.5) }), {}),
     manto: patch(std(null, { normalMap: T.stoffa.normalMap, vertexColors: true, roughness: 0.48, normalScale: new THREE.Vector2(0.12, 0.12) }), {}),
     mantello: patch(std(T.stoffa, { color: 0x1f5a2c, side: THREE.DoubleSide }), { cape: 1 }),
-    oro: patch(std(null, { color: 0xffc23c, metalness: 1, roughness: 0.28, emissive: 0xff9a18, emissiveIntensity: 0.55 }), {}),
+    oro: patch(std(null, { color: 0xffc23c, metalness: 1, roughness: 0.28, emissive: 0xff9010, emissiveIntensity: 0.32 }), {}),
     piuma: patch(std(null, { color: 0xc8261c, roughness: 0.6, side: THREE.DoubleSide }), {}),
     freccia: patch(std(null, { vertexColors: true, roughness: 0.6, emissive: 0x332a18 }), {}),
   };

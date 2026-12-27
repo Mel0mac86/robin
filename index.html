@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Robin Hood, notte a Sherwood</title>
-<meta name="claude:search" content="Gioco d'azione 3D nel browser: Robin Hood galoppa di notte da Sherwood a Nottingham, colpisce guardie e carri delle tasse con l'arco e dona le monete ai poveri. Foresta e borgo medievale sotto la luna, lanterne, pozzanghere. Endless runner a cavallo con tiro con l'arco e scontro finale con lo Sceriffo.">
+<meta name="claude:search" content="Gioco 3D run and jump nel browser: Robin Hood corre su tre corsie, salta fossi e tronchi, scivola sotto le travi, tira con l’arco e raccoglie monete in dieci livelli da sbloccare, da Sherwood al castello di Nottingham. Platform runner medievale con livelli a cavallo e scontro finale con lo Sceriffo.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
@@ -13,25 +13,25 @@
 <canvas id="c" aria-label="Scena di gioco"></canvas>
 <div id="cross" hidden><i></i></div>
 <div id="hud" hidden>
-  <div class="tl"><div id="hearts" role="img" aria-label="Vite"></div><div id="zone"></div></div>
-  <div class="tc"><div id="bar"><b id="prog"></b><u style="left:35.4%"></u><u style="left:67.1%"></u></div><div id="boss" hidden><span>Sceriffo di Nottingham</span><div><b id="bosshp"></b></div></div></div>
-  <div class="tr"><div class="n"><span id="gold">0</span><small>nella borsa</small></div><div class="n g"><span id="given">0</span><small>ai poveri</small></div></div>
+  <div class="tl"><div id="hearts" role="img" aria-label="Cuori"></div><div id="zone"></div></div>
+  <div class="tc"><div id="bar"><b id="prog"></b></div><div id="boss" hidden><span>Sceriffo di Nottingham</span><div><b id="bosshp"></b></div></div></div>
+  <div class="tr"><div class="n"><span><b id="gold">0</b><i id="goal"></i></span><small>monete</small></div></div>
 </div>
 <div id="pops" aria-live="polite"></div>
 <div id="hint" hidden></div>
-<div id="touch" hidden><button id="tj">Salta</button></div>
-<div id="tools"><button id="bmute" aria-label="Audio">Audio</button><button id="bpanel" aria-label="Pannello grafica">Grafica</button><button id="bpause" hidden>Pausa</button></div>
+<div id="tools"><button id="bmute">Audio</button><button id="bpanel">Grafica</button><button id="bpause" hidden>Pausa</button></div>
 <main id="menu" class="scr">
   <h1>Robin Hood</h1>
-  <p class="sub">Ruba le tasse dello Sceriffo e riportale a chi le ha pagate, prima dell’alba.</p>
+  <p class="sub">Corri, salta e scivola fino al castello. L’oro dello Sceriffo torna al popolo.</p>
   <button id="play" class="big" disabled>Preparo la foresta…</button>
+  <button id="choose" hidden>Scegli il livello</button>
   <dl id="keys">
-    <div><dt>← →</dt><dd>guida il cavallo</dd></div><div><dt>↑ ↓</dt><dd>galoppa, frena</dd></div><div><dt>Spazio</dt><dd>salta</dd></div><div><dt>Mouse</dt><dd>mira, tieni premuto e rilascia</dd></div>
+    <div><dt>← →</dt><dd>cambia corsia</dd></div><div><dt>↑ o Spazio</dt><dd>salta, due volte in aria</dd></div><div><dt>↓</dt><dd>scivola</dd></div><div><dt>Mouse</dt><dd>mira e tira con l’arco</dd></div>
   </dl>
-  <p id="best"></p>
 </main>
-<section id="end" class="scr" hidden><h2 id="et"></h2><p id="ep"></p><p id="es"></p><button id="again" class="big"></button><button id="home">Torna all’inizio</button></section>
-<section id="pause" class="scr" hidden><h2>Pausa</h2><p>Il cavallo riprende fiato.</p><button id="resume" class="big">Riprendi</button><button id="quit">Torna all’inizio</button></section>
+<section id="levels" class="scr" hidden><header><h2>Livelli</h2><p id="best"></p><button id="lback">Indietro</button></header><ol id="grid"></ol></section>
+<section id="end" class="scr" hidden><h2 id="et"></h2><ul id="marks"></ul><p id="ep"></p><button id="again" class="big"></button><div class="row"><button id="redo">Rigioca</button><button id="home">Tutti i livelli</button></div></section>
+<section id="pause" class="scr" hidden><h2>Pausa</h2><p id="pz"></p><button id="resume" class="big">Riprendi</button><div class="row"><button id="restart">Ricomincia il livello</button><button id="quit">Tutti i livelli</button></div></section>
 <aside id="panel" hidden></aside>
 <script type="module" src="/src/main.js"></script>
 </body>

@@ -197,6 +197,23 @@ export class Human {
     for (const [s, n] of [[-1, 'L'], [1, 'R']]) { this.dir('co' + n, s * 0.62, -0.62, -0.55 + p); this.b['ga' + n].rotation.set(-1.15 + p, 0, -s * 0.5); this.b['pi' + n].rotation.set(0.25, 0, s * 0.1); }
   }
   stand(t) { for (const n of ['L', 'R']) { this.b['co' + n].rotation.set(0, 0, n === 'L' ? -0.08 : 0.08); this.b['ga' + n].rotation.set(0, 0, 0); } this.b.busto.rotation.set(Math.sin(t * 1.7) * 0.02, 0, 0); }
+  // Pose fluide: ogni valore insegue il bersaglio. x > 0 porta la gamba in avanti, il busto all'indietro.
+  pose(o, k) {
+    const c = (this.ps ||= { y: 0.95, ax: 0, ay: 0, cL: 0, gL: 0, cR: 0, gR: 0, pL: 0, pR: 0, bx: 0, by: 0, tx: 0 }), b = this.b; for (const n in c) c[n] += ((n in o ? o[n] : n === 'y' ? 0.95 : 0) - c[n]) * k;
+    b.anche.position.y = c.y; b.anche.rotation.set(c.ax, c.ay, 0); b.coL.rotation.set(c.cL, 0, -0.04); b.coR.rotation.set(c.cR, 0, 0.04); b.gaL.rotation.set(c.gL, 0, 0); b.gaR.rotation.set(c.gR, 0, 0); b.piL.rotation.set(c.pL, 0, 0); b.piR.rotation.set(c.pR, 0, 0); b.busto.rotation.set(c.bx, c.by, 0, 'YXZ'); b.testa.rotation.set(c.tx, -c.by * 0.9 - c.ay, 0, 'YXZ');
+  }
+  sprint(t, v, k) {
+    const s = Math.sin(t), c = Math.cos(t), A = 0.45 + v * 0.62, leg = (s, c) => [s * A + 0.2, -(0.22 + 1.55 * Math.max(0, c) + 0.45 * Math.max(0, s)) * (0.5 + v * 0.5), s < 0 ? -0.35 : 0.15], L = leg(s, c), R = leg(-s, -c);
+    this.pose({ y: 0.93 + Math.abs(c) * 0.075 * v, ax: -0.1 * v, ay: s * 0.16, cL: L[0], gL: L[1], pL: L[2], cR: R[0], gR: R[1], pR: R[2], bx: -0.2 * v, by: -s * 0.26, tx: 0.22 * v }, k);
+    const w = (n, q) => { const e = n === 'L' ? -1 : 1; this.arm(n, e * 0.32, -0.8, -q * 0.85, -e * 0.2, 0.1 + q * 0.35, -0.85, k); }; w('L', -s); w('R', s);
+  }
+  leap(vy, k) { // in volo: ginocchio alto in salita, gambe pronte in discesa
+    const u = clamp(vy / 8, -1, 1); if (u > 0) this.pose({ ax: -0.12, cL: 1.35, gL: -1.5, pL: -0.3, cR: -0.55, gR: -0.75, pR: -0.5, bx: -0.12, tx: 0.1 }, k); else this.pose({ ax: 0.05, cL: 0.85 + u * 0.3, gL: -0.85 - u * 0.45, cR: 0.35, gR: -0.75 - u * 0.4, pL: 0.2, bx: -0.16, tx: 0.2 }, k);
+    this.arm('L', -0.85, u > 0 ? 0.1 : 0.45, -0.35, -0.7, 0.5, -0.5, k); this.arm('R', 0.85, u > 0 ? -0.1 : 0.4, 0.2, 0.6, 0.55, -0.35, k);
+  }
+  tuck(k) { this.pose({ ax: 0, cL: 2.1, gL: -2.2, cR: 2.0, gR: -2.2, bx: -0.75, tx: -0.4 }, k); this.arm('L', -0.25, -0.6, -0.75, 0.3, -0.75, -0.6, k); this.arm('R', 0.25, -0.6, -0.75, -0.3, -0.75, -0.6, k); }
+  skid(k) { this.pose({ y: 0.3, ax: 0.95, cL: 0.52, gL: -0.05, pL: 0.3, cR: 1.0, gR: -1.35, bx: -0.22, by: 0.35, tx: -0.5 }, k); this.arm('R', 0.55, -0.6, 0.6, 0.35, -0.75, 0.5, k); this.arm('L', -0.6, -0.1, -0.75, -0.25, 0.35, -0.9, k); }
+  cheer(t, k) { const j = Math.abs(Math.sin(t * 6)); this.pose({ y: 0.95 + j * 0.12, cL: 0.25 * j, gL: -0.4 * j, cR: 0.25 * j, gR: -0.4 * j, bx: 0.08, tx: 0.12 }, k); this.arm('L', -0.4, 0.95, -0.1, -0.15, 1, -0.1, k); this.arm('R', 0.4, 0.95, -0.1, 0.15, 1, -0.1, k); }
   run(t) { const s = Math.sin(t); for (const [k, n] of [[1, 'L'], [-1, 'R']]) { this.b['co' + n].rotation.x = s * k * 0.7; this.b['ga' + n].rotation.x = -Math.max(0, -Math.cos(t) * k) * 1.1; } }
 }
 
